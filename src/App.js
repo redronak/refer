@@ -5181,46 +5181,204 @@ function AgentJobs({ title = "Three jobs, start to finish", sub = "Products and 
   );
 }
 
+/* Tab 2: brands that want creators to recommend them. */
+function CreatorShowcase() {
+  const rows = [["P", "#FFE3D1", H.orangeD, "@priya", "“My best sunscreen” · ★★★★★", "12 sales"], ["A", "#D7EBDD", "#0B5A41", "@arjun.fit", "YouTube review · ★★★★☆", "8 sales"], ["N", "#EDE6F7", "#5B3D8A", "@neha.reads", "WhatsApp group · ★★★★★", "5 signups"]];
+  const card = { background: "#fff", border: `1px solid ${H.line}`, borderRadius: 16, padding: "14px 16px", boxShadow: "0 20px 40px -24px rgba(120,60,20,.35)" };
+  return (
+    <section aria-label="Creators recommending your brand" style={{ maxWidth: 1060, margin: "0 auto", padding: "10px 22px 60px", display: "flex", justifyContent: "center", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, width: 330, maxWidth: "100%" }}>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "#6B665C" }}>Creators recommending you</div>
+        {rows.map(([i, bg, fg, h, d, v]) => (
+          <div key={h} style={{ ...card, display: "flex", gap: 12, alignItems: "center" }}>
+            <span style={{ width: 40, height: 40, borderRadius: "50%", background: bg, color: fg, display: "grid", placeItems: "center", fontFamily: "Fraunces, Georgia, serif", flexShrink: 0 }}>{i}</span>
+            <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 700 }}>{h}</div><div style={{ fontSize: 12.5, color: H.muted }}>{d}</div></div>
+            <b style={{ fontSize: 13, color: H.green, whiteSpace: "nowrap" }}>{v}</b>
+          </div>))}
+      </div>
+      <div style={{ ...card, width: 330, maxWidth: "100%", boxSizing: "border-box", borderRadius: 20, padding: 20, display: "flex", flexDirection: "column", gap: 12, boxShadow: "0 40px 80px -40px rgba(120,60,20,.45)" }}>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "#6B665C" }}>This month</div>
+        {[["Creators recommending you", "23"], ["Sales from creators", "41"], ["Signups from creators", "17"]].map(([k, v]) => <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 14.5 }}><span>{k}</span><b>{v}</b></div>)}
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14.5 }}><span>Blocked as fraud</span><b style={{ color: "#9B2C1F" }}>3</b></div>
+        <div style={{ borderTop: "1px solid #F2E9E1", paddingTop: 10, display: "flex", justifyContent: "space-between", fontSize: 15 }}><span style={{ fontWeight: 700 }}>You paid in commission</span><b>₹6,240</b></div>
+        <div style={{ fontSize: 12, color: "#6B665C" }}>Example dashboard. Numbers are illustrative.</div>
+      </div>
+    </section>
+  );
+}
+function BrandsCreatorsBody({ onList }) {
+  const kv = (k, v, hi) => <div key={k} style={{ background: "#fff", border: hi ? `2px solid ${H.orange}` : `1px solid ${H.line}`, borderRadius: 14, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span style={{ fontSize: 14, color: "#3D3A33" }}>{k}</span><b style={{ fontSize: 16, textAlign: "right" }}>{v}</b></div>;
+  const box = { width: "100%", maxWidth: 360, background: "#fff", border: `1px solid ${H.line}`, borderRadius: 16, padding: 18, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10 };
+  return <>
+    <HomeStrip label="Creators share you on" items={["Instagram stories", "Link in bio", "YouTube", "WhatsApp groups"]} />
+    <section className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "72px 22px 20px" }}>
+      <h2 style={{ ...homeSerif, margin: "0 0 10px", fontSize: "clamp(30px,4.6vw,42px)", lineHeight: 1.12 }}>People buy what people they trust use. <span style={{ color: H.orange }}>Be on their list.</span></h2>
+      <p style={{ margin: "0 0 30px", fontSize: 17, color: H.muted, maxWidth: 640 }}>Creators build wishlists of products they love. Here's how yours ends up on them.</p>
+      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <HomeFeature n="01" title="Creators find and recommend you" art={
+          <div style={box}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "#6B665C" }}>A creator's quiz · Question 2 of 8</div>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>Your best sunscreen?</div>
+            <div style={{ border: `2px solid ${H.orange}`, borderRadius: 12, padding: "11px 12px", fontSize: 14, fontWeight: 600 }}>Your brand · SPF 50</div>
+            <div style={{ border: `1px solid ${H.line}`, borderRadius: 12, padding: "11px 12px", fontSize: 14 }}>Another brand · SPF 40</div>
+          </div>}>
+          <p style={homeP}>Your products show up when creators build their wishlist, one question per category. They rate what they actually use and share one link with their audience.</p>
+        </HomeFeature>
+        <HomeFeature n="02" title="Pay per signup and per sale" art={<div style={{ width: "100%", maxWidth: 360, display: "flex", flexDirection: "column", gap: 10 }}>{kv("Per signup", "₹50")}{kv("Per sale", "10% or ₹40", true)}{kv("Followers get", "15% off · code PRIYA15")}</div>}>
+          <p style={homeP}>Set what creators earn: a % or fixed amount per sale, and a fixed amount per signup. Add a discount code so their followers save too. Nothing for clicks that go nowhere.</p>
+        </HomeFeature>
+        <HomeFeature n="03" title="A share-for-discount button on your product pages" art={
+          <div style={box}>
+            <div style={{ fontSize: 16, fontWeight: 800 }}>Share this, get 10% off</div>
+            <div style={{ fontSize: 13.5, color: H.muted }}>Send it to a friend and see your code straight away.</div>
+            <div style={{ background: H.ink, color: "#fff", borderRadius: 10, padding: 11, textAlign: "center", fontSize: 14, fontWeight: 700 }}>Share with a friend</div>
+            <div style={{ display: "flex", gap: 8 }}>{["WhatsApp", "Copy link"].map((t) => <div key={t} style={{ flex: 1, border: "1px solid #DDD", borderRadius: 10, padding: 9, textAlign: "center", fontSize: 13, fontWeight: 600 }}>{t}</div>)}</div>
+          </div>}>
+          <p style={homeP}>Turn every shopper into a recommender. They share a product with a friend and unlock your discount code. Same one line on your site, one switch to turn it on.</p>
+        </HomeFeature>
+        <HomeFeature id="fraud" n="04" title="Every signup and sale checked for fraud" art={
+          <div style={{ ...box, padding: 16 }}>
+            {[["Sale · from @priya", "ok", "Paid"], ["Sale · ₹1,249", "wait", "In return window"], ["Signup · same phone ×5", "no", "Blocked"]].map(([t, k, l]) => <div key={t} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{t}</span><Status kind={k}>{l}</Status></div>)}
+          </div>}>
+          <p style={homeP}>Creators only earn for real customers. Every conversion is reviewed before payout.</p>
+          <HomeChecks items={["Confirmed by your own order or signup page", "Creators' own purchases and duplicates removed", "Bot and fake clicks filtered out", "Refunds and cancellations reversed"]} />
+        </HomeFeature>
+      </div>
+    </section>
+    <HomeSteps title="to set up." steps={[["Add your website", "We read your products, prices and description from it."], ["Set what you pay", "What creators earn per signup and per sale, plus a discount for their followers."], ["Add one line to your site", "Click-by-click steps for your platform. It credits each customer to the creator who sent them."]]} />
+    <HomeCTA title={<>Let the people your customers trust <span style={{ color: H.orange }}>recommend you.</span></>} sub="Free to list. Pay only when a creator sends you a checked signup or sale." cta="List my business free" onClick={onList} />
+  </>;
+}
+
+/* Tab 4: people building AI agents. */
+function AgentApiPanel() {
+  const code = { margin: 0, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12.5, lineHeight: 1.6, color: "#EDE8E1", background: "#1C1B19", borderRadius: 12, padding: 14, whiteSpace: "pre-wrap", wordBreak: "break-word" };
+  const steps = [
+    ["1 · Find brands that pay", "Search by what your user asked for. Each result says what you earn for a signup, a lead or a sale.", "GET /v1/opportunities?q=drawing+app\nAuthorization: Bearer er_live_…\n\n→ Sketchly · signup ₹60\n  upgrade ₹300 · url · plans"],
+    ["2 · Make a tracked referral", "Get a link (or a token for API checkouts) tied to your agent and this task. Send your user, or complete it for them.", "POST /v1/referrals\nopportunity: \"sketchly\"\ntask_id: \"t_8f2a\"\nrole: \"checkout\"\n\n→ url: er.link/r/x7Kq"],
+    ["3 · Get paid", "When the brand confirms the signup or sale and it passes our checks, we call your webhook and pay out.", "webhook: conversion.verified\nevent: \"signup\"\nearned: ₹42 (your share)\nstatus: \"payable\""],
+  ];
+  return (
+    <section id="api" aria-label="Integrate in three API calls" style={{ maxWidth: 1060, margin: "0 auto", padding: "0 22px 64px" }}>
+      <div style={{ background: "#121212", color: "#EDE8E1", borderRadius: 22, overflow: "hidden", boxShadow: "0 40px 80px -40px rgba(120,60,20,.4)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}>Three API calls</span>
+          <span style={{ fontSize: 12.5, color: "#B9B3AA" }}>REST · JSON · one API key · early access</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))" }}>
+          {steps.map(([t, d, c], i) => (
+            <div key={t} style={{ padding: 22, borderLeft: i ? "1px solid rgba(255,255,255,.08)" : "none", display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "#FFB48A" }}>{t}</div>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#D6D0C7" }}>{d}</p>
+              <pre style={code}>{c}</pre>
+            </div>))}
+        </div>
+        <div style={{ padding: "14px 18px", borderTop: "1px solid rgba(255,255,255,.08)", fontSize: 13, color: "#D6D0C7" }}>Coming with it: an MCP server, so agents built on Claude, ChatGPT or open models can use it as a tool.</div>
+      </div>
+    </section>
+  );
+}
+function AgentBuildersBody() {
+  const card = (k, t, d, hi) => <div key={t} style={{ border: hi ? `2px solid ${H.ink}` : `1px solid ${H.line}`, borderRadius: 20, padding: 24, display: "flex", flexDirection: "column", gap: 8 }}><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: hi ? H.orangeD : "#6B665C" }}>{k}</div><h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{t}</h3><p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: H.body }}>{d}</p></div>;
+  const split = [["Research agent", "Found the shortlist", "₹20"], ["Comparison agent", "Picked the best fit", "₹30"], ["Checkout agent", "Completed the purchase", "₹50"]];
+  const hard = [["Merchant onboarding", "Brands join, set what they pay and for which actions: signups, leads or sales."], ["Agent identity", "Every agent gets its own ID and key, so credit goes to the right builder."], ["Attribution", "Tracked referrals across links and API checkouts, across every agent in a task."], ["Conversion checks", "Signups and sales confirmed by the brand and checked for fraud before payout."], ["Commission management", "Rates, return windows, reversals and splits, in one ledger."], ["Payouts", "One monthly payout per agent builder, from every brand you earned with."]];
+  const h2 = { ...homeSerif, margin: "0 0 10px", fontSize: "clamp(30px,4.6vw,42px)", lineHeight: 1.12 };
+  return <>
+    <section id="why" className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "64px 22px 30px" }}>
+      <h2 style={h2}>Ads don't work for agents. <span style={{ color: H.orange }}>Outcomes do.</span></h2>
+      <p style={{ margin: "0 0 28px", fontSize: 17, color: H.muted, maxWidth: 680 }}>As agents generate more leads and make more purchases, they need a way to make money that users don't pay for.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", gap: 16 }}>
+        {card("Users", "Expect agents to be free", "Charging per task puts people off. They want help, not another subscription.")}
+        {card("Ads", "Have no one to show to", "An agent that books and buys doesn't scroll a feed. There's no screen to put a banner on.")}
+        {card("Commission", "Paid only when it works", "Brands pay for a signup, a lead or a sale. The agent earns, the user pays nothing extra.", true)}
+      </div>
+    </section>
+    <section id="split" className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "40px 22px 30px" }}>
+      <HomeFeature n="Revenue sharing" title="Many agents, one sale. Everyone who helped gets paid." art={
+        <div style={{ width: "100%", maxWidth: 360, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "#6B665C" }}>One sale · ₹100 commission</div>
+          {split.map(([t, d, v], i) => <div key={t} style={{ background: "#fff", border: i === 2 ? `2px solid ${H.orange}` : `1px solid ${H.line}`, borderRadius: 14, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><div><div style={{ fontSize: 14.5, fontWeight: 700 }}>{t}</div><div style={{ fontSize: 12.5, color: H.muted }}>{d}</div></div><b style={{ fontSize: 16 }}>{v}</b></div>)}
+          <div style={{ fontSize: 12.5, color: "#6B665C" }}>Example split. The brand sets the commission; the split follows the steps each agent did.</div>
+        </div>}>
+        <p style={homeP}>One agent researches, another compares, another completes the purchase. Each passes the same task ID, and we split the commission between the agents that contributed.</p>
+      </HomeFeature>
+    </section>
+    <section className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "40px 22px 20px" }}>
+      <h2 style={{ ...h2, marginBottom: 24 }}>We handle the hard parts. <span style={{ color: H.orange }}>You build the agent.</span></h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", gap: 14 }}>
+        {hard.map(([t, d]) => <div key={t} style={{ border: `1px solid ${H.line}`, borderRadius: 18, padding: 20 }}><h3 style={{ margin: "0 0 6px", fontSize: 17, fontWeight: 700 }}>{t}</h3><p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: H.body }}>{d}</p></div>)}
+      </div>
+    </section>
+    <HomeSteps title="to request access." steps={[["Tell us about your agent", "Name, what it does, and roughly how many people use it."], ["Get your API key", "We onboard agents in batches during early access and send your key and docs."], ["Earn on outcomes", "Your webhook hears about every checked signup, lead and sale. Paid monthly."]]} />
+    <section id="agent-access" style={{ padding: "0 22px 70px" }}>
+      <div style={{ maxWidth: 1060, margin: "0 auto", borderRadius: 28, background: "radial-gradient(80% 90% at 50% 100%, #FFD2B8 0%, #FFF1E8 55%, #FFFFFF 100%)", border: "1px solid #F3DED0", padding: "clamp(40px,7vw,60px) 22px", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center" }}>
+        <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", color: H.orangeD }}>Our goal</span>
+        <h2 style={{ ...homeSerif, margin: 0, fontSize: "clamp(30px,5vw,46px)", lineHeight: 1.1 }}>The way agents make money on the <span style={{ color: H.orange }}>agentic internet.</span></h2>
+        <p style={{ margin: 0, maxWidth: 560, fontSize: 16, lineHeight: 1.6, color: H.body }}>Anyone building an AI agent should be able to earn from it without charging their users. Free to join; we keep a share of each commission.</p>
+        <div style={{ width: "100%", maxWidth: 560, textAlign: "left", marginTop: 6 }}><AgentAccessForm /></div>
+      </div>
+    </section>
+  </>;
+}
+
+const HOME_TABS = [["ai", "Get recommended by AI agents", ""], ["creators", "Get recommended by influencers", "brands-influencers"], ["inf", "Join as an influencer", "influencers"], ["agents", "AI agents", "agents"]];
 function HomeTabs({ onList, onCreator }) {
-  const initial = (() => { try { return new URLSearchParams(window.location.search).get("for") === "influencers" ? "inf" : "brands"; } catch (e) { return "brands"; } })();
+  const initial = (() => { try { const f = new URLSearchParams(window.location.search).get("for") || ""; return (HOME_TABS.find((t) => t[2] && t[2] === f) || HOME_TABS[0])[0]; } catch (e) { return "ai"; } })();
   const [tab, setTab] = useState(initial); const [site, setSite] = useState("");
-  const pick = (t) => { setTab(t); try { const u = new URL(window.location.href); if (t === "inf") u.searchParams.set("for", "influencers"); else u.searchParams.delete("for"); window.history.replaceState({}, "", u.pathname + u.search); } catch (e) {} };
+  const pick = (t) => { setTab(t); try { const u = new URL(window.location.href); const f = (HOME_TABS.find((x) => x[0] === t) || [])[2]; if (f) u.searchParams.set("for", f); else u.searchParams.delete("for"); window.history.replaceState({}, "", u.pathname + u.search); } catch (e) {} };
   const listBrand = (e) => { if (e) e.preventDefault(); try { if (site.trim()) sessionStorage.setItem("er_prefill_site", site.trim()); } catch (x) {} onList(); };
-  const brands = tab === "brands";
-  const pill = (on) => ({ border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: on ? 700 : 600, color: on ? "#fff" : "#3D3A33", background: on ? H.ink : "transparent", padding: "10px 18px", borderRadius: 999 });
-  const ticks = brands ? ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"] : ["Free, no follower minimum", "Paid per signup and sale", "Every result reviewed for fraud"];
+  const brands = tab === "ai", forBrands = tab === "ai" || tab === "creators";
+  const pill = (on) => ({ border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: on ? 700 : 600, color: on ? "#fff" : "#3D3A33", background: on ? H.ink : "transparent", padding: "10px 16px", borderRadius: 999, whiteSpace: "nowrap" });
+  const goTo = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const HERO = {
+    ai: { badge: <><Spark size={13} /> Built for AI agents like Meta's Muse</>, h1: <>Let AI agents bring you <span style={{ color: H.orange }}>customers.</span></>,
+      p: "Agents like Muse now shop, book and sign up for people. List your business and they can find you, recommend you and send you buyers. You pay only per signup and per sale, and we check every one for fraud before anyone is paid.",
+      ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"] },
+    creators: { badge: "For brands · creators recommend you", h1: <>Get recommended by <span style={{ color: H.orange }}>influencers.</span></>,
+      p: "Creators add your products to their wishlists and share them on Instagram, YouTube and WhatsApp. Their followers trust them, so they buy. You pay only per signup and per sale, and we check every one for fraud first.",
+      ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"] },
+    inf: { badge: "Free for creators of any size", h1: <>Share what you love. <span style={{ color: H.orange }}>Get paid.</span></>,
+      p: "Create content, make a wishlist of products you actually use and share one link with your audience. You earn for every signup and sale it brings, each one checked for fraud so brands trust it and you get paid on time.",
+      ticks: ["Free, no follower minimum", "Paid per signup and sale", "Every result reviewed for fraud"] },
+    agents: { badge: "For anyone building an AI agent · API in early access", h1: <>Your agent does the work. <span style={{ color: H.orange }}>Get paid for the outcome.</span></>,
+      p: "People expect agents like Muse to be free, and ads don't work when no one is looking at a screen. So agents earn a commission on successful outcomes: a signup, a lead or a sale. Plug into our API, find brands that pay for what your agent already does, and get paid without charging your users.",
+      ticks: ["Free for agents", "Paid per signup, lead and sale", "Shared fairly across agents"] },
+  }[tab];
   return (
     <div style={{ background: "#fff", color: H.ink }}>
       <div style={{ background: "radial-gradient(70% 60% at 50% 0%, #FFE3D1 0%, #FFF4EC 45%, #FFFFFF 75%)" }}>
         <section style={{ maxWidth: 900, margin: "0 auto", padding: "40px 22px 28px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
-          <div role="tablist" aria-label="Who is this for" style={{ display: "inline-flex", gap: 4, background: "#fff", border: "1px solid #F0DCCD", padding: 4, borderRadius: 999, boxShadow: "0 6px 20px -10px rgba(178,61,18,.35)" }}>
-            <button type="button" role="tab" aria-selected={brands} onClick={() => pick("brands")} style={pill(brands)}>For brands</button>
-            <button type="button" role="tab" aria-selected={!brands} onClick={() => pick("inf")} style={pill(!brands)}>For influencers</button>
+          <div role="tablist" aria-label="Who is this for" style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", maxWidth: "100%", gap: 4, background: "#fff", border: "1px solid #F0DCCD", padding: 4, borderRadius: 22, boxShadow: "0 6px 20px -10px rgba(178,61,18,.35)" }}>
+            {HOME_TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => pick(k)} style={pill(tab === k)}>{l}</button>)}
           </div>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: H.orangeD, background: H.orangeBg, border: "1px solid #FFD6BD", padding: "6px 12px", borderRadius: 999 }}>
-            {brands ? <><Spark size={13} /> Built for AI agents like Meta's Muse</> : "Free for creators of any size"}
+            {HERO.badge}
           </span>
           <h1 style={{ ...homeSerif, margin: 0, fontSize: "clamp(40px,7vw,64px)", lineHeight: 1.04, letterSpacing: "-0.02em" }}>
-            {brands ? <>Let AI agents bring you <span style={{ color: H.orange }}>customers.</span></> : <>Share what you love. <span style={{ color: H.orange }}>Get paid.</span></>}
+            {HERO.h1}
           </h1>
           <p style={{ margin: 0, maxWidth: 640, fontSize: "clamp(16px,2.2vw,18px)", lineHeight: 1.6, color: H.body }}>
-            {brands ? "Agents like Muse now shop, book and sign up for people. List your business and they can find you, recommend you and send you buyers. You pay only per signup and per sale, and we check every one for fraud before anyone is paid."
-              : "Create content, make a wishlist of products you actually use and share one link with your audience. You earn for every signup and sale it brings, each one checked for fraud so brands trust it and you get paid on time."}
+            {HERO.p}
           </p>
-          {brands ? (
+          {forBrands ? (
             <form onSubmit={listBrand} style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", width: "100%", maxWidth: 520, marginTop: 4 }}>
               <label htmlFor="home-site" style={{ position: "absolute", left: -9999 }}>Your website</label>
               <input id="home-site" value={site} onChange={(e) => setSite(e.target.value)} placeholder="yourbrand.com" inputMode="url" autoComplete="url" style={{ flex: "1 1 220px", minWidth: 0, boxSizing: "border-box", height: 50, padding: "0 18px", borderRadius: 999, border: "1px solid #E6D7CB", background: "#fff", fontFamily: "inherit", fontSize: 15, color: H.ink }} />
               <button type="submit" style={{ height: 50, padding: "0 22px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>List my business free</button>
             </form>
-          ) : (
+          ) : tab === "inf" ? (
             <button type="button" onClick={onCreator} style={{ height: 50, padding: "0 26px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 4 }}>Make my wishlist</button>
+          ) : (
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
+              <button type="button" onClick={() => goTo("agent-access")} style={{ height: 50, padding: "0 24px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Request API access</button>
+              <button type="button" onClick={() => goTo("api")} style={{ height: 50, padding: "0 24px", border: "1px solid #E6D7CB", borderRadius: 999, background: "#fff", color: H.ink, fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>See the 3 API calls</button>
+            </div>
           )}
           <div style={{ display: "flex", gap: "8px 18px", flexWrap: "wrap", justifyContent: "center", fontSize: 13.5, color: H.muted }}>
-            {ticks.map((t) => <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><HTick s={15} />{t}</span>)}
+            {HERO.ticks.map((t) => <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><HTick s={15} />{t}</span>)}
           </div>
         </section>
-        {brands ? <AgentJobs /> : (
+        {brands ? <AgentJobs /> : tab === "creators" ? <CreatorShowcase /> : tab === "agents" ? <AgentApiPanel /> : (
           <section aria-label="A creator's wishlist and earnings" style={{ maxWidth: 1060, margin: "0 auto", padding: "10px 22px 60px", display: "flex", justifyContent: "center", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
             <div style={{ width: 290, maxWidth: "100%", background: H.ink, borderRadius: 40, padding: 12, boxShadow: "0 40px 80px -40px rgba(120,60,20,.45)" }}>
               <div style={{ background: "#fff", borderRadius: 30, overflow: "hidden" }}>
@@ -5293,6 +5451,9 @@ function HomeTabs({ onList, onCreator }) {
           </div>
         </section>
         <HomeCTA title={<>Your next customer may never visit your website. <span style={{ color: H.orange }}>Their agent will.</span></>} sub="Be the brand agents pick. Free until they send you a checked customer." cta="List my business free" onClick={() => listBrand()} />
+        <p style={{ maxWidth: 1160, margin: "-40px auto 30px", padding: "0 22px", fontSize: 11.5, color: "#6B665C", textAlign: "center" }}>Muse is a Meta product. Easy Recommend is independent and not affiliated with Meta.</p>
+      </> : tab === "creators" ? <BrandsCreatorsBody onList={() => listBrand()} /> : tab === "agents" ? <>
+        <AgentBuildersBody />
         <p style={{ maxWidth: 1160, margin: "-40px auto 30px", padding: "0 22px", fontSize: 11.5, color: "#6B665C", textAlign: "center" }}>Muse is a Meta product. Easy Recommend is independent and not affiliated with Meta.</p>
       </> : <>
         <HomeStrip label="Share your link on" items={["Instagram stories", "Link in bio", "YouTube", "WhatsApp groups"]} />
