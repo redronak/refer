@@ -5354,7 +5354,7 @@ function HomeTabs({ onList, onCreator }) {
   const goTo = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const HERO = {
     ai: { badge: <><Spark size={13} /> Built for AI agents like Meta's Muse</>, h1: <>Let AI agents bring you <span style={{ color: H.orange }}>customers.</span></>,
-      p: "Agents like Muse now shop, book and sign up for people. List your business and they can find you, recommend you and send you buyers. You pay only per signup and per sale, and we check every one for fraud before anyone is paid.",
+      p: "Let agents like Muse and Grokbot find your site, and pay them on successful sales, signups or leads.",
       ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"] },
     creators: { badge: "For brands · creators recommend you", h1: <>Get recommended by <span style={{ color: H.orange }}>influencers.</span></>,
       p: "Creators add your products to their wishlists and share them on Instagram, YouTube and WhatsApp. Their followers trust them, so they buy. You pay only per signup and per sale, and we check every one for fraud first.",
