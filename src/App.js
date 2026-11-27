@@ -100,7 +100,8 @@ const PAYOUT_COUNTRIES = Object.keys(PAYOUT_BY_COUNTRY);
 // "15% + $2 per sale · $5 per signup · $0.50 per lead" from a brand's AI agent pay.
 const agentPayText = (f, fmt = (n) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`) => {
   const sale = [f.agentSalePct > 0 ? `${f.agentSalePct}%` : "", f.agentSaleFlat > 0 ? fmt(f.agentSaleFlat) : ""].filter(Boolean).join(" + ");
-  return [sale && `${sale} per sale`, f.agentPerSignup > 0 && `${fmt(f.agentPerSignup)} per signup`, f.agentPerLead > 0 && `${fmt(f.agentPerLead)} per lead`].filter(Boolean).join(" · ");
+  const acts = (f.agentActions || []).filter((x) => x.name && x.name.trim() && x.amount > 0).map((x) => `${fmt(x.amount)} per ${x.name.trim().replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase())}`);
+  return [sale && `${sale} per sale`, f.agentPerSignup > 0 && `${fmt(f.agentPerSignup)} per signup`, f.agentPerLead > 0 && `${fmt(f.agentPerLead)} per lead`, ...acts].filter(Boolean).join(" · ");
 };
 const commissionLabel = (b) => b.commissionType === "flat" ? `$${b.commissionFlat}` : b.commissionType === "both" ? `${b.commissionPct}% + $${b.commissionFlat}` : `${b.commissionPct}%`;
 
@@ -656,11 +657,9 @@ function BusinessDetail({ id, onClose, onRecommend, autoLink, onAuth }) {
 /* ---------- Brand onboarding ---------- */
 function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
   const [step, setStep] = useState(0);
-  const [f, setF] = useState(() => ({ name: "", phone: "", website: (() => { try { const v = sessionStorage.getItem("er_prefill_site") || ""; sessionStorage.removeItem("er_prefill_site"); return v; } catch (e) { return ""; } })(), categories: [], city: "", online: false, commissionType: "percent", commissionPct: 15, commissionFlat: 25, discount: 0, discOn: false, discountCode: "", agentSalePct: 15, agentSaleFlat: 0, agentPerLead: 0, agentPerSignup: 0 }));
+  const [f, setF] = useState(() => ({ name: "", phone: "", website: (() => { try { const v = sessionStorage.getItem("er_prefill_site") || ""; sessionStorage.removeItem("er_prefill_site"); return v; } catch (e) { return ""; } })(), categories: [], city: "", online: false, commissionType: "percent", commissionPct: 15, commissionFlat: 25, discount: 0, discOn: false, discountCode: "", agentSalePct: 15, agentSaleFlat: 0, agentPerLead: 0, agentPerSignup: 0, agentActions: [] }));
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  const [searching, setSearching] = useState(false); const [revealed, setRevealed] = useState(false);
   const [otp, setOtp] = useState(""); const [sent, setSent] = useState(false); const [sending, setSending] = useState(false);
-  const incentiveRef = useRef(null);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const toggleCat = (c) => set("categories", f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c]);
   const commValid = (f.commissionType === "percent" && f.commissionPct > 0) || (f.commissionType === "flat" && f.commissionFlat > 0) || (f.commissionType === "both" && f.commissionPct > 0 && f.commissionFlat > 0);
@@ -670,23 +669,11 @@ function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
   const sendCode = async () => { if (!f.phone.trim()) return; setSending(true); setErr(""); try { await api("/otp/send", { method: "POST", body: { phone: f.phone } }); setSent(true); } catch (e) { setErr(e.message); } finally { setSending(false); } };
   useEffect(() => { if (step === 3 && !sent && f.phone.trim()) sendCode(); }, [step]);
 
-  // When URL + category are filled, run a brief "searching" animation, then reveal the numbers.
-  useEffect(() => {
-    if (step !== 0) return;
-    if (valid[0]) {
-      if (revealed || searching) return;
-      setSearching(true);
-      const t = setTimeout(() => { setSearching(false); setRevealed(true); }, 1900);
-      return () => clearTimeout(t);
-    } else { setSearching(false); setRevealed(false); }
-  }, [valid[0], step]);
-  // Scroll the reveal into view once it appears.
-  useEffect(() => { if ((searching || revealed) && incentiveRef.current) { try { incentiveRef.current.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} } }, [searching, revealed]);
 
   const submit = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await api("/business", { method: "POST", body: { name: f.name, phone: f.phone, otp: otp.trim(), website: f.website, categories: f.categories, city: f.city, online: f.online, commissionType: f.commissionType, commissionPct: f.commissionPct, commissionFlat: f.commissionFlat, discount: f.discOn ? f.discount : 0, discountCode: f.discOn ? f.discountCode : "", agentSalePct: f.agentSalePct, agentSaleFlat: f.agentSaleFlat, agentPerLead: f.agentPerLead, agentPerSignup: f.agentPerSignup, contacts: ["website"] } });
+      const r = await api("/business", { method: "POST", body: { name: f.name, phone: f.phone, otp: otp.trim(), website: f.website, categories: f.categories, city: f.city, online: f.online, commissionType: f.commissionType, commissionPct: f.commissionPct, commissionFlat: f.commissionFlat, discount: f.discOn ? f.discount : 0, discountCode: f.discOn ? f.discountCode : "", agentSalePct: f.agentSalePct, agentSaleFlat: f.agentSaleFlat, agentPerLead: f.agentPerLead, agentPerSignup: f.agentPerSignup, agentActions: f.agentActions.filter((x) => x.name.trim() && x.amount > 0).map((x) => ({ name: x.name.trim(), amount: x.amount })), contacts: ["website"] } });
       if (r && r.token) onLogin({ role: "brand", token: r.token, phone: f.phone });
       onRefresh(); onDone({ name: f.name, live: r && r.status === "approved" });
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -708,20 +695,6 @@ function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
                   return <button key={c} type="button" onClick={() => toggleCat(c)} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 600, padding: "9px 15px", borderRadius: 999, border: `1px solid ${on ? cc.color : C.line}`, background: on ? cc.bg : "#fff", color: on ? cc.color : C.inkSoft }}>{c}</button>; })}
               </div>
             </Field>
-            {searching && <div ref={incentiveRef} style={{ background: C.ink, color: C.paper, borderRadius: 16, padding: "30px 20px", textAlign: "center" }}>
-              <span style={{ display: "inline-block", width: 30, height: 30, borderRadius: "50%", border: "3px solid rgba(253,252,250,.25)", borderTopColor: C.paper, animation: "er-spin .8s linear infinite" }} />
-              <p style={{ margin: "16px 0 0", fontSize: 15, fontWeight: 600, color: "rgba(253,252,250,.9)" }}>Finding influencers in {f.categories[0]}…</p>
-              <p style={{ margin: "4px 0 0", fontSize: 13, color: "rgba(253,252,250,.55)" }}>Matching creators to your product</p>
-            </div>}
-            {revealed && <div ref={incentiveRef} style={{ background: C.ink, color: C.paper, borderRadius: 16, padding: "22px 20px", textAlign: "center", animation: "er-fade .4s ease" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: "rgba(253,252,250,.6)" }}>Good news</div>
-              <div className="er-serif" style={{ fontSize: "clamp(30px,7vw,42px)", fontWeight: 500, lineHeight: 1.05, margin: "8px 0 2px" }}>100,000+ influencers</div>
-              <div style={{ fontSize: 15.5, color: "rgba(253,252,250,.82)" }}>available in {f.categories[0]} right now</div>
-              <div style={{ height: 1, background: "rgba(253,252,250,.14)", margin: "16px 0" }} />
-              <div style={{ fontSize: 15.5, color: "rgba(253,252,250,.82)" }}>Get your product seen by</div>
-              <div className="er-serif" style={{ fontSize: "clamp(26px,6vw,36px)", fontWeight: 500, lineHeight: 1.1 }}>20,000+ users</div>
-              <p style={{ margin: "14px 0 0", fontSize: 13, color: "rgba(253,252,250,.6)" }}>Finish signing up to start getting recommended on commission, you only pay on results.</p>
-            </div>}
           </>}
           {step === 1 && <>
             <Field label="Brand, product, or app name"><input className="er-input" placeholder="Lumière Skincare, Focusly app, etc." value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
@@ -761,6 +734,26 @@ function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
                         <span style={{ fontSize: 15, color: C.muted, marginRight: 2 }}>$</span>
                         <input type="number" min="0" inputMode="decimal" aria-label={`AI agent pay ${lbl.toLowerCase()}`} value={f[k] || ""} placeholder="0" onChange={(e) => set(k, Math.min(100000, Math.max(0, +e.target.value || 0)))} style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "none", fontFamily: "inherit", fontSize: 15, fontWeight: 600, color: C.ink, width: "100%" }} />
                       </span></label>))}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: C.ink, marginBottom: 2 }}>Optional: your own actions</div>
+                <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>Anything else you'll pay an agent for, e.g. booking a demo or starting a free trial. Add as many as you like.</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {f.agentActions.map((x, i) => (
+                    <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input className="er-input" aria-label={`Action ${i + 1} name`} placeholder="e.g. Book a demo" value={x.name} maxLength={60}
+                        onChange={(e) => set("agentActions", f.agentActions.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} style={{ flex: "1 1 auto", minWidth: 0 }} />
+                      <span style={{ display: "flex", alignItems: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 11, padding: "9px 10px", width: 104, flexShrink: 0, boxSizing: "border-box" }}>
+                        <span style={{ fontSize: 15, color: C.muted, marginRight: 2 }}>$</span>
+                        <input type="number" min="0" inputMode="decimal" aria-label={`Action ${i + 1} amount`} placeholder="0" value={x.amount || ""}
+                          onChange={(e) => set("agentActions", f.agentActions.map((y, j) => (j === i ? { ...y, amount: Math.min(100000, Math.max(0, +e.target.value || 0)) } : y)))}
+                          style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "none", fontFamily: "inherit", fontSize: 15, fontWeight: 600, color: C.ink, width: "100%" }} />
+                      </span>
+                      <button type="button" aria-label={`Remove action ${i + 1}`} onClick={() => set("agentActions", f.agentActions.filter((_, j) => j !== i))}
+                        style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 10, border: `1px solid ${C.line}`, background: "#fff", cursor: "pointer", color: C.muted, fontSize: 18, lineHeight: 1 }}>×</button>
+                    </div>))}
+                  {f.agentActions.length < 50 && <button type="button" className="er-btn er-btn-sm er-btn-light" style={{ alignSelf: "flex-start" }} onClick={() => set("agentActions", [...f.agentActions, { name: "", amount: 0 }])}><Plus size={14} /> Add an action</button>}
                 </div>
               </div>
               <div style={{ background: C.panel, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: C.inkSoft }}>
@@ -833,13 +826,16 @@ function BrandSuccess({ name, onClose, onDashboard }) {
   const n = typeof name === "object" && name ? name.name : name; const live = typeof name === "object" && name ? name.live : false;
   return <Modal onClose={onClose}><div style={{ padding: 32, textAlign: "center" }}>
     <div style={{ margin: "0 auto", width: 56, height: 56, display: "grid", placeItems: "center" }}><Seal size={52} /></div>
-    <h2 className="er-serif" style={{ margin: "16px 0 0", fontSize: 24, fontWeight: 500 }}>{live ? "You're live! 🎉" : "Submitted for review"}</h2>
+    <h2 className="er-serif" style={{ margin: "16px 0 0", fontSize: 24, fontWeight: 500 }}>{live ? "You're live! 🎉" : "Waiting for approval"}</h2>
     <p style={{ margin: "10px 0 0", fontSize: 14.5, color: C.inkSoft, lineHeight: 1.5 }}>{live
       ? <><b>{n}</b> is now on Easy Recommend. Creators can add you to their lists and share you right away.</>
-      : <><b>{n}</b> is an online-only product, so we review it before it goes live, usually within 24 hours. You'll get a text once you're live.</>}</p>
-    <div style={{ marginTop: 16, background: C.accentSoft, border: `1px solid ${C.accent}`, borderRadius: 12, padding: "11px 14px", fontSize: 13.5, fontWeight: 600, color: C.accentD }}>Next: add one line to your site so sales are tracked. Takes 2 minutes.</div>
-    <button className="er-btn er-btn-primary er-btn-block" style={{ marginTop: 24 }} onClick={onDashboard}>Set up tracking <Arrow size={16} /></button>
-    <button className="er-btn er-btn-ghost er-btn-block" style={{ marginTop: 10 }} onClick={onClose}>Not now</button></div></Modal>;
+      : <>Thanks! We review every new online business before it goes live, usually within 24 hours. We'll text you once <b>{n}</b> is approved, and your dashboard opens then.</>}</p>
+    {live ? <>
+      <div style={{ marginTop: 16, background: C.accentSoft, border: `1px solid ${C.accent}`, borderRadius: 12, padding: "11px 14px", fontSize: 13.5, fontWeight: 600, color: C.accentD }}>Next: add one line to your site so sales are tracked. Takes 2 minutes.</div>
+      <button className="er-btn er-btn-primary er-btn-block" style={{ marginTop: 24 }} onClick={onDashboard}>Set up tracking <Arrow size={16} /></button>
+      <button className="er-btn er-btn-ghost er-btn-block" style={{ marginTop: 10 }} onClick={onClose}>Not now</button>
+    </> : <button className="er-btn er-btn-primary er-btn-block" style={{ marginTop: 24 }} onClick={onClose}>Got it</button>}
+  </div></Modal>;
 }
 
 /* ---------- Login ---------- */
@@ -1603,6 +1599,27 @@ function ProductsCard({ b, token }) {
   );
 }
 
+/* Brand dashboard while the listing is being reviewed: nothing else is shown until it's approved. */
+function WaitingApproval({ name, rejected }) {
+  return (
+    <div style={{ textAlign: "center", padding: "36px 4px 10px" }}>
+      <span style={{ width: 64, height: 64, margin: "0 auto", borderRadius: "50%", background: rejected ? "#FCE6E2" : "#FFF6E5", color: rejected ? "#9B2C1F" : "#B26A00", display: "grid", placeItems: "center" }}>
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{rejected ? <><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></> : <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>}</svg>
+      </span>
+      <h1 className="er-serif" style={{ margin: "18px 0 8px", fontSize: 30, fontWeight: 500 }}>{rejected ? "Not approved" : "Waiting for approval"}</h1>
+      <p style={{ margin: "0 auto", maxWidth: 440, fontSize: 15, lineHeight: 1.6, color: C.inkSoft }}>
+        {rejected
+          ? <>We couldn't approve {name ? <b>{name}</b> : "your business"} this time. Reply to our text or email us and we'll take another look.</>
+          : <>Thanks for signing up. We review {name ? <b>{name}</b> : "every new business"} before it goes live, usually within 24 hours, and we'll text you as soon as you're approved.</>}
+      </p>
+      {!rejected && <div style={{ margin: "24px auto 0", maxWidth: 420, textAlign: "left", background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: "16px 18px" }}>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>Once you're approved</div>
+        {["Edit your listing and products", "Add one line to your site so signups and sales are credited", "See creators and AI agents recommending you"].map((t) => (
+          <div key={t} style={{ display: "flex", gap: 8, fontSize: 14, color: C.inkSoft, lineHeight: 1.5, marginTop: 6 }}><Check size={16} /><span>{t}</span></div>))}
+      </div>}
+    </div>
+  );
+}
 function MyBusiness({ session, onBack, onRefresh }) {
   const [tab, setTab] = useState("info");
   const [rows, setRows] = useState(null); const [err, setErr] = useState("");
@@ -1628,6 +1645,8 @@ function MyBusiness({ session, onBack, onRefresh }) {
   useEffect(() => { if (tab === "hire" && hireOn) loadCreators(); }, [tab, hireOn]);
   const onPaid = async () => { await reload(); setTab("promo"); setShowReward(true); };
   const awaiting = (rows || []).some((b) => b.status === "pending");
+  const approvedAny = (rows || []).some((b) => b.status === "approved");
+  const locked = !!rows && rows.length > 0 && !approvedAny;   // nothing approved yet: hide the dashboard until we approve
   // New brands are hidden from creators until their tracking line is live: open on the Setup tab and say so.
   const trackingMissing = (rows || []).some((b) => b.needsTracking && !b.trackingLive);
   const [tabChosen, setTabChosen] = useState(false);
@@ -1644,6 +1663,7 @@ function MyBusiness({ session, onBack, onRefresh }) {
       {showReward && business && <RewardPrompt business={business} token={session.token} onClose={() => { setShowReward(false); setShowVerify(true); }} onSaved={async () => { await reload(); setShowReward(false); setShowVerify(true); }} />}
       {showVerify && <VerifyNotice onClose={() => setShowVerify(false)} />}
       <button className="er-link" onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 4, marginBottom: 16 }}><ChevL size={15} /> Back to site</button>
+      {locked ? <WaitingApproval rejected={!awaiting} name={(business && business.name) || ""} /> : <>
       {trackingMissing && <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", background: "#FFF7ED", border: "1.5px solid #FDBA74", borderRadius: 14, padding: "13px 15px", marginBottom: 18 }}>
         <span style={{ fontSize: 18 }}>⚠️</span>
         <div style={{ flex: "1 1 240px", fontSize: 14, color: "#9A3412", lineHeight: 1.45 }}><b>Your brand isn't visible to creators yet.</b> Set up tracking first (one line on your site, about 2 minutes) and you'll appear to creators right away.</div>
@@ -1699,6 +1719,7 @@ function MyBusiness({ session, onBack, onRefresh }) {
             {creators && creators.length === 0 && <p style={{ background: C.panel, borderRadius: 14, padding: "32px 0", textAlign: "center", color: C.muted }}>No verified creators available yet. Check back soon.</p>}
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{(creators || []).map((c) => <HireCard key={c.username} c={c} token={session.token} business={business} reload={loadCreators} />)}</div>
           </>)}
+      </>}
     </div>
   );
 }
@@ -4692,7 +4713,8 @@ function agentEarnParts(b) {
     const m = (n) => { const v = toViewer(n, a.currency, a.fx), d = v < 10 && Math.round(v) !== v ? 2 : 0;   // small amounts keep their cents ($0.40, not $0)
       try { return new Intl.NumberFormat(VIEWER_CUR === "INR" ? "en-IN" : "en-US", { style: "currency", currency: VIEWER_CUR, minimumFractionDigits: d, maximumFractionDigits: d }).format(v); } catch (e) { return money(v); } };
     return [a.perLead > 0 && { big: m(a.perLead), small: "per lead" }, a.perSignup > 0 && { big: m(a.perSignup), small: "per signup" },
-      a.salePct > 0 && { big: `${a.salePct}%`, small: "of every sale" }, a.saleFlat > 0 && { big: m(a.saleFlat), small: "per sale" }].filter(Boolean);
+      a.salePct > 0 && { big: `${a.salePct}%`, small: "of every sale" }, a.saleFlat > 0 && { big: m(a.saleFlat), small: "per sale" },
+      ...(a.actions || []).map((x) => ({ big: m(x.amount), small: `per ${x.name.toLowerCase()}` }))].filter(Boolean);
   }
   const e = b && b.earn; if (!e) return [];
   const out = [];
