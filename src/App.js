@@ -186,12 +186,25 @@ function viewerId() { try { let v = localStorage.getItem("er_vid"); if (!v) { v 
 function setFriend(handle, on) {
   const f = getFriends().filter((h) => h !== handle), off = lsGet("er_unfriended").filter((h) => h !== handle);
   lsSet("er_friends", on ? [handle, ...f] : f); lsSet("er_unfriended", on ? off : [handle, ...off]);
-  const viewer = viewerId(); if (viewer) api("/friends", { method: on ? "POST" : "DELETE", body: { viewer, handle, token: myToken() } }).catch(() => {});
+  api("/friends", { method: on ? "POST" : "DELETE", body: { viewer: viewerId(), handle, token: myToken() } }).catch(() => {});
+  try { window.dispatchEvent(new Event("er-circle")); } catch (e) {}
+}
+// Re-render when the circle changes anywhere on the page.
+function useCircle() {
+  const [list, setList] = useState(() => getFriends());
+  useEffect(() => { const on = () => setList(getFriends()); window.addEventListener("er-circle", on); syncCircle().then(setList); return () => window.removeEventListener("er-circle", on); }, []);
+  return list;
 }
 // Logged in: merge this browser's circle with the account's (once per page load) so it's the same on every device.
 let circleSyncP = null;
 function syncCircle() {
-  const token = myToken(); if (!token) return Promise.resolve(getFriends());
+  const token = myToken();
+  if (!token) {   // not logged in: bring back the circle saved for this browser/network (minus anyone removed here)
+    if (!circleSyncP) circleSyncP = api(`/circle/mine?viewer=${encodeURIComponent(viewerId())}`).then((list) => {
+      const off = lsGet("er_unfriended"); if (Array.isArray(list)) lsSet("er_friends", [...new Set([...getFriends(), ...list])].filter((h) => !off.includes(h))); return getFriends();
+    }).catch(() => getFriends());
+    return circleSyncP;
+  }
   if (!circleSyncP) circleSyncP = api("/circle/sync", { method: "POST", body: { token, handles: getFriends(), removed: lsGet("er_unfriended") } })
     .then((list) => { if (Array.isArray(list)) lsSet("er_friends", list); return getFriends(); }).catch(() => getFriends());
   return circleSyncP;
@@ -3283,10 +3296,10 @@ function NotificationsBell({ token }) {
       </button>
       {open && <div style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 30, width: 290, maxWidth: "calc(100vw - 40px)", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 14, boxShadow: "0 14px 40px rgba(0,0,0,.14)", padding: 8, textAlign: "left" }}>
         {d.items.length ? d.items.slice(0, 20).map((n) => (
-          <a key={n.id} href={`/@${n.from}`} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 8px", borderRadius: 10, textDecoration: "none", background: n.read ? "transparent" : C.accentSoft }}>
+          <a key={n.id} href={n.from ? `/@${n.from}` : undefined} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 8px", borderRadius: 10, textDecoration: "none", background: n.read ? "transparent" : C.accentSoft }}>
             <span style={{ flex: 1, fontSize: 13.5, color: C.ink, lineHeight: 1.4 }}>{n.text}</span>
             <span style={{ fontSize: 11.5, color: C.muted, flexShrink: 0 }}>{ago(n.at)}</span>
-          </a>)) : <p style={{ margin: 0, padding: "10px 8px", fontSize: 13.5, color: C.muted }}>No notifications yet. When someone follows you, you'll see it here.</p>}
+          </a>)) : <p style={{ margin: 0, padding: "10px 8px", fontSize: 13.5, color: C.muted }}>No notifications yet. When someone follows you or adds your list to their circle, you'll see it here.</p>}
       </div>}
     </div>
   );
@@ -3305,8 +3318,7 @@ function RecBy({ handles, people, rating }) {
    focus: the list you're on (their picks count most). embedded: the "Search products" tab on a list. */
 function CircleSearch({ focus = "", embedded = false }) {
   const [q, setQ] = useState(""); const [cats, setCats] = useState(catalogMem); const [picks, setPicks] = useState(null); const [cat, setCat] = useState("");
-  const [circle, setCircle] = useState(() => getFriends()); const [people, setPeople] = useState({});
-  useEffect(() => { syncCircle().then(setCircle); }, []);
+  const circle = useCircle(); const [people, setPeople] = useState({});
   const handles = useMemo(() => [...new Set([focus, ...circle].filter(Boolean))], [focus, circle]);
   useEffect(() => { api("/products/catalog").then((r) => { catalogMem = Array.isArray(r) ? r : []; setCats(catalogMem); }).catch(() => setCats((x) => x || [])); }, []);
   useEffect(() => {
@@ -3377,8 +3389,7 @@ function CircleSearch({ focus = "", embedded = false }) {
 }
 // Your circle on /shop: see everyone, open their list, remove them, or add someone by username.
 function CircleManager({ session }) {
-  const [list, setList] = useState(() => getFriends()); const [people, setPeople] = useState({}); const [add, setAdd] = useState(""); const [msg, setMsg] = useState(""); const [open, setOpen] = useState(false);
-  useEffect(() => { syncCircle().then(setList); }, []);
+  const list = useCircle(); const setList = () => {}; const [people, setPeople] = useState({}); const [add, setAdd] = useState(""); const [msg, setMsg] = useState(""); const [open, setOpen] = useState(false);
   useEffect(() => { if (list.length) fetchPeople(list).then(setPeople); }, [list.join(",")]);
   const remove = (h) => { setFriend(h, false); setList(getFriends()); toast(`Removed @${h} from your circle`); };
   const addOne = async () => {
@@ -3396,7 +3407,7 @@ function CircleManager({ session }) {
         <span style={{ fontSize: 13, fontWeight: 600, color: C.accentD }}>{open ? "Hide" : "Manage"}</span>
       </button>
       {open && <div style={{ marginTop: 12 }}>
-        <p style={{ margin: "0 0 10px", fontSize: 12.5, color: C.muted, lineHeight: 1.5 }}>Anyone whose list you open joins automatically. It's private: they never see who's in your circle. {loggedIn ? "Saved to your account." : "Saved on this device. Log in to keep it on every device."}</p>
+        <p style={{ margin: "0 0 10px", fontSize: 12.5, color: C.muted, lineHeight: 1.5 }}>Anyone whose list you open joins automatically. It's private: they never see who's in your circle. {loggedIn ? "Saved to your account." : "Saved on this device and network. Log in to keep it on every device."}</p>
         <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
           <input className="er-input" value={add} onChange={(e) => setAdd(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addOne(); }} placeholder="Add by username, e.g. @priya" aria-label="Add someone to your circle by username" style={{ flex: 1 }} />
           <button type="button" className="er-btn er-btn-light" onClick={addOne}>Add</button>
@@ -3414,6 +3425,34 @@ function CircleManager({ session }) {
             </div>))}
         </div> : <p style={{ margin: 0, fontSize: 13.5, color: C.muted }}>No one yet. Open a recommendation list and they're added here.</p>}
       </div>}
+    </div>
+  );
+}
+// Other people's recommendation lists: open them, or add them to your circle in one tap.
+function DiscoverLists({ exclude = [] }) {
+  const circle = useCircle(); const [rows, setRows] = useState(null); const [more, setMore] = useState(false);
+  const skip = useMemo(() => [...new Set(exclude.filter(Boolean))], [exclude.join(",")]);
+  useEffect(() => { api(`/circle/discover?limit=24&exclude=${encodeURIComponent(skip.join(","))}`).then((r) => setRows(Array.isArray(r) ? r : [])).catch(() => setRows([])); }, [skip.join(",")]);
+  if (!rows || !rows.length) return null;
+  const shown = more ? rows : rows.slice(0, 6);
+  return (
+    <div style={{ marginTop: 30 }}>
+      <h2 style={{ margin: "0 0 4px", fontSize: 12.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: C.inkSoft }}>More recommendation lists</h2>
+      <p style={{ margin: "0 0 12px", fontSize: 13, color: C.muted }}>Add people to your circle and their picks show first when you search.</p>
+      <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,300px),1fr))" }}>
+        {shown.map((p) => { const on = circle.includes(p.username); return (
+          <div key={p.username} className="er-card" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}>
+            <Avatar name={p.username} image={p.image} size={44} />
+            <a href={`/@${p.username}`} style={{ flex: 1, minWidth: 0, textDecoration: "none" }}>
+              <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>@{p.username}</span>
+              <span style={{ display: "block", fontSize: 12, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.picks} product{p.picks !== 1 ? "s" : ""} recommended{p.bio ? ` · ${p.bio}` : ""}</span>
+            </a>
+            <button type="button" className="er-btn er-btn-sm er-btn-light" aria-pressed={on} aria-label={on ? `Remove @${p.username} from your circle` : `Add @${p.username} to your circle`}
+              onClick={() => { setFriend(p.username, !on); toast(on ? `Removed @${p.username} from your circle` : `✓ Added @${p.username} to your circle`); }}
+              style={{ flexShrink: 0, whiteSpace: "nowrap", ...(on ? { color: C.accentD, borderColor: C.accent, background: C.accentSoft } : {}) }}>{on ? <><Check size={14} /> In circle</> : <><Plus size={14} /> Add</>}</button>
+          </div>); })}
+      </div>
+      {rows.length > 6 && !more && <button type="button" className="er-link" style={{ marginTop: 12 }} onClick={() => setMore(true)}>Show {rows.length - 6} more</button>}
     </div>
   );
 }
@@ -3513,7 +3552,11 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
               {k === "search" && <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>}{l}
             </button>))}
         </div>
-        {tab === "search" && <CircleSearch focus={data.username} embedded />}
+        {tab === "search" && <>
+          {!isOwner && <div style={{ marginTop: -6, marginBottom: 16 }}><CircleManager session={session} /></div>}
+          <CircleSearch focus={data.username} embedded />
+          <DiscoverLists exclude={[data.username, session && session.role === "creator" ? session.username : ""]} />
+        </>}
         {tab === "list" && <>
         <AwardsSection recs={recs} username={data.username} isOwner={isOwner} session={session} reload={load} onShare={shareBrand} midSlot={isOwner ? null : <PromoCard dark onCreate={onCreator} />} />
         {!isOwner && !recs.some((b) => (b.products || []).length) && <div style={{ margin: "0 0 30px" }}><PromoCard onCreate={onCreator} /></div>}
@@ -4558,7 +4601,7 @@ function FindPage({ session, onHome, onLegal, onCreator }) {
     setFound((f) => ({ ...f, [i]: { loading: true } }));
     try {
       const blob = await cropFrom(photo, it);
-      const info = { label: it.label, brand: it.brand, seller: it.seller, product: it.product, query: it.query, colors: it.colors, pattern: it.pattern, material: it.material, fit: it.fit, features: it.features };
+      const info = { label: it.label, brand: it.brand, seller: it.seller, product: it.product, query: it.query, colors: it.colors, pattern: it.pattern, material: it.material, fit: it.fit, features: it.features, details: it.details, description: it.description, queries: it.queries };
       const data = await postImage(`/find/item?q=${encodeURIComponent(JSON.stringify(info))}`, blob);
       setFound((f) => ({ ...f, [i]: { data } }));
     } catch (x) { setFound((f) => ({ ...f, [i]: { err: x.message || "Search failed. Try again." } })); }
