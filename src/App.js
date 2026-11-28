@@ -206,7 +206,7 @@ function syncCircle() {
     return circleSyncP;
   }
   if (!circleSyncP) circleSyncP = api("/circle/sync", { method: "POST", body: { token, handles: getFriends(), removed: lsGet("er_unfriended") } })
-    .then((list) => { if (Array.isArray(list)) lsSet("er_friends", list); return getFriends(); }).catch(() => getFriends());
+    .then((list) => { if (Array.isArray(list)) { lsSet("er_friends", list); try { window.dispatchEvent(new Event("er-circle")); } catch (e) {} } return getFriends(); }).catch(() => getFriends());
   return circleSyncP;
 }
 // Go to an in-app page without reloading.
@@ -221,7 +221,7 @@ function parseRoute() {
   if (p === "/settings") return { view: getSession() ? "settings" : "home", handle: null };
   if (p === "/business") return { view: "business", handle: null };
   if (p === "/brands") return { view: "brands", handle: null };
-  if (p === "/share") return { view: "share", handle: null };
+  if (p === "/share") { if (!SHARE_BRAND) { window.history.replaceState({}, "", "/"); return { view: "home", handle: null }; } return { view: "share", handle: null }; }
   if (p === "/imagesearch") return { view: "find", handle: null };
   if (p === "/find") { window.history.replaceState({}, "", "/imagesearch"); return { view: "find", handle: null }; }   // old link
   if (p === "/shop") return { view: "shop", handle: null };
@@ -233,7 +233,7 @@ function parseRoute() {
   // Creator links (easyrecommend.co/r/name/brand) are tracked + redirected by the backend.
   if (/^\/r\/[^/]+\/[^/]+/.test(p)) { window.location.replace(API_BASE + window.location.pathname + (window.location.search || "")); return { view: "redirecting", handle: null }; }
   if (p === "/claim") return { view: "claim", handle: null };
-  const m = p.match(/^\/@([A-Za-z0-9_]+)/);
+  const m = p.match(/^\/@([A-Za-z0-9_-]+)/);
   if (m) return { view: "profile", handle: m[1].toLowerCase() };
   return { view: "home", handle: null };
 }
@@ -2260,13 +2260,13 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
               <div style={{ margin: "0 auto", width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center", background: C.accentSoft, color: C.accentD }}><Spark size={24} /></div>
               <h2 className="er-serif" style={{ margin: "14px 0 0", fontSize: 25, fontWeight: 500 }}>One last step: get paid</h2>
               <p style={{ margin: "8px 0 0", fontSize: 14, color: C.muted }}>Your list is ready. Tell us your country so we can show the right payout options.</p>
-              <div style={{ marginTop: 14, textAlign: "left", border: `1.5px solid #D62976`, background: "#FFF3F8", borderRadius: 14, padding: "13px 15px" }}>
+              {PROMO50 && <div style={{ marginTop: 14, textAlign: "left", border: `1.5px solid #D62976`, background: "#FFF3F8", borderRadius: 14, padding: "13px 15px" }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: "#A3134F" }}>Get ₹50 now</div>
                 <ol style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 13.5, lineHeight: 1.55, color: C.ink }}>
                   <li>Share your list on your Instagram story with your list link (we'll give you the link next).</li>
                   <li>Once you've shared it, send a follow request to <a href={PROMO_IG} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: "#A3134F" }}>@podcasttru on Instagram</a> so we can see your story and pay you.</li>
                 </ol>
-              </div>
+              </div>}
               <div style={{ marginTop: 16, background: C.ink, color: C.paper, borderRadius: 14, padding: "14px 16px" }}>
                 <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(253,252,250,.6)", marginBottom: 8 }}>Average earnings in first 3 months</div>
                 <div style={{ display: "flex", gap: 10 }}>
@@ -2326,7 +2326,7 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
           <button className="er-btn er-btn-block" style={{ marginTop: 16, border: "none", color: "#fff", background: "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)" }}
             onClick={() => startIgShare(`${window.location.origin}/@${handle}`, () => shareListToStory(handle, "", storyRecs()))}>
             <IgIcon size={16} /> Share on Instagram story</button>
-          <p style={{ margin: "10px 0 0", fontSize: 13, color: C.inkSoft }}>Shared it? <a href={PROMO_IG} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: "#A3134F" }}>Follow @podcasttru</a> to claim your ₹50.</p>
+          {PROMO50 && <p style={{ margin: "10px 0 0", fontSize: 13, color: C.inkSoft }}>Shared it? <a href={PROMO_IG} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: "#A3134F" }}>Follow @podcasttru</a> to claim your ₹50.</p>}
           <div style={{ marginTop: 18, display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
             <button className="er-btn er-btn-ghost" onClick={onClose}>Close</button>
             <button className="er-btn er-btn-primary" onClick={() => { onViewProfile(handle); onClose(); }}>View my page <Arrow size={16} /></button></div>
@@ -3137,14 +3137,17 @@ async function shareListToStory(username, bio, recs, link) {
 const AWARD_TYPES = [["skincare", "Skincare", ["moisturizer", "sunscreen", "facewash", "serum", "bodylotion"]], ["makeup", "Makeup", ["lipstick", "foundation", "eyes"]], ["hair", "Hair", ["shampoo", "hairoil"]], ["fragrance", "Fragrance", ["perfume_women", "perfume_men", "deo"]], ["grooming", "Grooming", ["beard", "shaving"]]];
 const awardTitle = (t) => t.split(" ").map((w) => (["for", "and", "&"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 function AwardsSection({ recs, username, isOwner, session, reload, onShare, midSlot }) {
-  const [type, setType] = useState("");
+  const [type, setType] = useState(""); const [all, setAll] = useState(false);
   const items = recs.flatMap((b) => (b.products || []).map((p) => ({ ...p, b })));
   if (!items.length) return null;
   const awards = []; items.forEach((p) => { const k = p.category || "_other"; let a = awards.find((x) => x.k === k); if (!a) { a = { k, title: p.categoryTitle ? awardTitle(p.categoryTitle) : "Also loved", order: p.categoryTitle && Number.isFinite(p.categoryOrder) ? p.categoryOrder : 999, items: [] }; awards.push(a); } a.items.push(p); });
   awards.sort((x, y) => x.order - y.order);
   const typeOf = (k) => (AWARD_TYPES.find(([, , cats]) => cats.includes(k)) || ["other", "More picks"])[0];
   const groups = [...AWARD_TYPES.map(([key, label]) => [key, label]), ["other", "More picks"]].map(([key, label]) => ({ key, label, awards: awards.filter((a) => typeOf(a.k) === key) })).filter((g) => g.awards.length);
-  const shown = groups.filter((g) => !type || g.key === type);
+  // Short by default so nobody feels stuck scrolling: the first few picks, then "Show all". Picking a filter shows all of that type.
+  const LIMIT = 4; let budget = all || type ? Infinity : LIMIT;
+  const shown = groups.filter((g) => !type || g.key === type).map((g) => ({ ...g, awards: g.awards.map((a) => { const its = a.items.slice(0, Math.max(0, budget)); budget -= its.length; return { ...a, items: its, total: a.items.length }; }).filter((a) => a.items.length) })).filter((g) => g.awards.length);
+  const hidden = all || type ? 0 : items.length - LIMIT;
   const gold = "#E7C36A", line = "#3A3550", soft = "#B9B2C9";
   const remove = async (p) => { try { await api("/creator/link/product", { method: "DELETE", body: { token: session.token, businessId: p.b.id, name: p.name } }); await reload(); } catch (e) { alert(e.message); } };
   const medal = <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="17" r="11" fill={gold}></circle><circle cx="15" cy="17" r="7" fill="none" stroke="#16131F" strokeWidth="1.6"></circle><path d="M9 2h4l2 6-4 1zM21 2h-4l-2 6 4 1z" fill="#C7493A"></path></svg>;
@@ -3166,13 +3169,13 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
         {isOwner && productEarnLine({ ...w, brand: w.b }) && <div style={{ fontSize: 13, fontWeight: 800, color: gold }}>{productEarnLine({ ...w, brand: w.b })}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
           <button type="button" onClick={() => goToBrand(username, w.b.id, w.url || w.b.website)} style={{ flex: 1, minWidth: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700, color: "#16131F", background: gold, border: "none", borderRadius: 12, padding: 13 }}>{isOwner ? "View product" : "Shop this"}</button>
-          {!isOwner && <button type="button" aria-label="Share on Instagram story & earn" onClick={() => onShare(w.b, w)} style={{ width: 48, flexShrink: 0, cursor: "pointer", border: `1px solid ${line}`, background: "transparent", color: "#F6F1E7", borderRadius: 12, display: "grid", placeItems: "center" }}><IgIcon size={18} /></button>}
+          {!isOwner && SHARE_BRAND && <button type="button" aria-label="Share on Instagram story & earn" onClick={() => onShare(w.b, w)} style={{ width: 48, flexShrink: 0, cursor: "pointer", border: `1px solid ${line}`, background: "transparent", color: "#F6F1E7", borderRadius: 12, display: "grid", placeItems: "center" }}><IgIcon size={18} /></button>}
         </div>
       </div>
     </div>; };
   const winnerCard = (a) => <div key={a.k} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>{medal}
-      <div><div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", color: gold }}>{a.k === "_other" ? "Recommended" : a.items.length > 1 ? `${a.items.length} winners` : "Winner"}</div>
+      <div><div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", color: gold }}>{a.k === "_other" ? "Recommended" : (a.total || a.items.length) > 1 ? `${a.total || a.items.length} winners` : "Winner"}</div>
         <div className="er-serif" style={{ fontSize: 22, fontWeight: 600, color: "#F6F1E7", lineHeight: 1.15 }}>{a.title}</div></div>
     </div>
     <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,240px),1fr))" }}>{a.items.map(productCard)}</div>
@@ -3195,13 +3198,20 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
         </Fragment>)}
         {midSlot && shown.length < 2 && <div style={{ marginTop: 10 }}>{midSlot}</div>}
       </div>
+      {(hidden > 0 || (all && !type && items.length > LIMIT)) && <div style={{ textAlign: "center", marginTop: 18 }}>
+        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700, color: "#16131F", background: gold, border: "none", borderRadius: 999, padding: "11px 20px" }}>
+          {all ? "Show less" : `Show all ${items.length} recommendations`}</button>
+      </div>}
     </section>
   );
 }
 /* ₹50 offer: make a list, share it on an Instagram story, follow our Instagram to claim. */
 const PROMO_IG = "https://www.instagram.com/podcasttru/";
+const PROMO50 = false;
+const SHARE_BRAND = false;   // "Share a brand you love, get a discount" (creator side) is hidden; set to true to bring it back   // the ₹50 offer is switched off everywhere; set to true to bring it back
 // The same ₹50 offer as a card inside the page (middle of the list and above the footer).
 function PromoCard({ onCreate, dark }) {
+  if (!PROMO50) return null;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", borderRadius: 20, padding: "16px 18px", background: dark ? "#2A2338" : "#fff", border: `1.5px solid ${dark ? "#6B3D63" : "#F2B8CF"}`, boxShadow: dark ? "none" : "0 10px 24px -18px rgba(214,41,118,.5)" }}>
       <div style={{ flexShrink: 0, width: 52, height: 52, borderRadius: "50%", background: "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)", color: "#fff", display: "grid", placeItems: "center", fontSize: 17, fontWeight: 900 }}>₹50</div>
@@ -3221,7 +3231,7 @@ function ListPromoPopup({ onCreate }) {
     return () => clearTimeout(t);
   }, []);
   const close = () => setOpen(false);
-  if (!open) return null;
+  if (!PROMO50 || !open) return null;
   return (
     <div className="er-overlay" role="dialog" aria-modal="true" aria-labelledby="promo50-title" onClick={(e) => { if (e.target === e.currentTarget) close(); }} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(20,16,12,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center", padding: 12 }}>
       <div className="er-card" style={{ width: "100%", maxWidth: 420, padding: "24px 22px 20px", textAlign: "center", position: "relative", borderRadius: 24, marginBottom: "max(8px, env(safe-area-inset-bottom))" }}>
@@ -3309,8 +3319,8 @@ function RecBy({ handles, people, rating }) {
   const shown = handles.slice(0, 3);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <span style={{ display: "flex" }}>{shown.map((h, i) => <span key={h} style={{ marginLeft: i ? -8 : 0, borderRadius: "50%", boxShadow: "0 0 0 2px #fff", display: "inline-flex" }}><Avatar name={h} image={(people[h] || {}).image} size={22} /></span>)}</span>
-      <span style={{ fontSize: 12, fontWeight: 700, color: C.accentD, lineHeight: 1.3 }}>Recommended by @{handles[0]}{handles.length > 1 ? ` +${handles.length - 1}` : ""}{rating > 0 ? ` · ★ ${rating}` : ""}</span>
+      <span style={{ display: "flex" }}>{shown.map((h, i) => <a key={h} href={`/@${h}`} onClick={(e) => { e.preventDefault(); navTo(`/@${h}`); }} aria-label={`Open @${h}'s recommendation list`} style={{ marginLeft: i ? -8 : 0, borderRadius: "50%", boxShadow: "0 0 0 2px #fff", display: "inline-flex" }}><Avatar name={h} image={(people[h] || {}).image} size={22} /></a>)}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: C.accentD, lineHeight: 1.3 }}>Recommended by <a href={`/@${handles[0]}`} onClick={(e) => { e.preventDefault(); navTo(`/@${handles[0]}`); }} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}>@{handles[0]}</a>{handles.length > 1 ? ` +${handles.length - 1}` : ""}{rating > 0 ? ` · ★ ${rating}` : ""}</span>
     </div>
   );
 }
@@ -3319,6 +3329,8 @@ function RecBy({ handles, people, rating }) {
 function CircleSearch({ focus = "", embedded = false }) {
   const [q, setQ] = useState(""); const [cats, setCats] = useState(catalogMem); const [picks, setPicks] = useState(null); const [cat, setCat] = useState("");
   const circle = useCircle(); const [people, setPeople] = useState({});
+  // Not logged in: 2 free searches, then sign up (phone + password) to see results.
+  const [authed, setAuthed] = useState(() => !!myToken()); const [freeTerms, setFreeTerms] = useState(() => lsGet("er_free_searches")); const [joinOpen, setJoinOpen] = useState(false);
   const handles = useMemo(() => [...new Set([focus, ...circle].filter(Boolean))], [focus, circle]);
   useEffect(() => { api("/products/catalog").then((r) => { catalogMem = Array.isArray(r) ? r : []; setCats(catalogMem); }).catch(() => setCats((x) => x || [])); }, []);
   useEffect(() => {
@@ -3330,6 +3342,13 @@ function CircleSearch({ focus = "", embedded = false }) {
     const m = new Map(); (picks || []).forEach((p) => m.set(p.key, { ...p, friends: focus && p.friends.includes(focus) ? [focus, ...p.friends.filter((h) => h !== focus)] : p.friends })); return m;
   }, [picks, focus]);
   const t = q.trim().toLowerCase();
+  useEffect(() => {   // a search counts once the person stops typing
+    if (authed || t.length < 2 || freeTerms.length >= 2 || freeTerms.some((x) => x === t || x.startsWith(t) || t.startsWith(x))) return;
+    const id = setTimeout(() => { const n = [t, ...lsGet("er_free_searches")].slice(0, 2); lsSet("er_free_searches", n); setFreeTerms(n); }, 1200);
+    return () => clearTimeout(id);
+  }, [t, authed, freeTerms.join("|")]);
+  const gated = !authed && t.length >= 2 && freeTerms.length >= 2 && !freeTerms.some((x) => x === t || x.startsWith(t) || t.startsWith(x));
+  const joined = (sess) => { saveSession(sess); setAuthed(true); setJoinOpen(false); circleSyncP = null; syncCircle(); erEmit("er:session"); toast("✓ You're in! Search as much as you like"); };
   const match = (p) => !t || `${p.name} ${p.brand.name} ${(p.category && p.category.title) || ""}`.toLowerCase().includes(t);
   const all = useMemo(() => (cats || []).flatMap((c) => c.items.map((p) => ({ ...p, category: { key: c.key, title: c.title, emoji: c.emoji } }))), [cats]);
   const score = (p) => { const f = byKey.get(p.key); return f ? f.friends.length + (focus && f.friends[0] === focus ? 100 : 0) : 0; };
@@ -3382,8 +3401,15 @@ function CircleSearch({ focus = "", embedded = false }) {
         {!t && (cats || []).length > 0 && <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 6, marginBottom: 12 }}>
           {[{ key: "", title: "All", emoji: "" }, ...cats].map((c) => <button key={c.key || "all"} type="button" onClick={() => setCat(c.key)} className="er-btn er-btn-sm er-btn-light" aria-pressed={cat === c.key} style={{ flexShrink: 0, whiteSpace: "nowrap", ...(cat === c.key ? { background: C.ink, color: "#fff", borderColor: C.ink } : {}) }}>{c.emoji} {c.key ? awardTitle(c.title) : "All"}</button>)}
         </div>}
-        {cats === null ? <p style={{ color: C.muted }}>Loading…</p> : pool.length ? <div style={grid}>{pool.slice(0, t ? 120 : 60).map(card)}</div> : <p style={{ color: C.muted }}>No products match “{q.trim()}”.</p>}
+        {gated ? <div className="er-card" style={{ textAlign: "center", padding: "26px 20px" }}>
+          <div style={{ fontSize: 16, fontWeight: 800, color: C.ink }}>Sign up free to see these results</div>
+          <p style={{ margin: "6px auto 14px", maxWidth: 360, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>You've used your 2 free searches. Sign up with your phone number to search as much as you like and keep your circle on every device.</p>
+          <button type="button" className="er-btn er-btn-primary" onClick={() => setJoinOpen(true)}>Sign up free <Arrow size={15} /></button>
+          <div style={{ marginTop: 10 }}><button type="button" className="er-link" onClick={() => setJoinOpen(true)}>I already have an account</button></div>
+        </div>
+        : cats === null ? <p style={{ color: C.muted }}>Loading…</p> : pool.length ? <div style={grid}>{pool.slice(0, t ? 120 : 60).map(card)}</div> : <p style={{ color: C.muted }}>No products match “{q.trim()}”.</p>}
       </div>}
+      {joinOpen && <QuickJoin gate onClose={() => setJoinOpen(false)} onDone={joined} />}
     </div>
   );
 }
@@ -3472,7 +3498,7 @@ function ShopPage({ onHome, session }) {
   );
 }
 function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onOpenBusiness, onAddBrand, onRefresh, onCreator, onAuth }) {
-  const [data, setData] = useState(null); const [err, setErr] = useState(""); const [editing, setEditing] = useState(false); const [copied, setCopied] = useState(false); const [photoBusy, setPhotoBusy] = useState(false);
+  const [data, setData] = useState(null); const [err, setErr] = useState(""); const [editing, setEditing] = useState(false); const [copied, setCopied] = useState(false); const [photoBusy, setPhotoBusy] = useState(false); const [allBrands, setAllBrands] = useState(false);
   const [linkBiz, setLinkBiz] = useState(null); const [shareBiz, setShareBiz] = useState(null); const [joinBiz, setJoinBiz] = useState(null);
   const [shareProd, setShareProd] = useState(null);
   const [tab, setTab] = useState("list");   // list | search
@@ -3600,8 +3626,10 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
                 </div>
               </div>; };
           const order = Object.keys(groups);
+          const BRAND_LIMIT = 3; let left = allBrands ? Infinity : BRAND_LIMIT;
+          const vis = Object.fromEntries(order.map((c) => { const v = groups[c].slice(0, Math.max(0, left)); left -= v.length; return [c, v]; }));
           return <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-            {order.map((cat) => { const x = CATS[cat] || CATS.Beauty; return (
+            {order.filter((c) => vis[c].length).map((cat) => { const x = CATS[cat] || CATS.Beauty; return (
               <div key={cat}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
                   <span style={{ width: 11, height: 11, borderRadius: "50%", background: x.color, flexShrink: 0 }} />
@@ -3609,9 +3637,10 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
                   <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>{groups[cat].length}</span>
                   <span style={{ flex: 1, height: 1, background: C.line }} />
                 </div>
-                <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,300px),1fr))" }}>{groups[cat].map(renderCard)}</div>
+                <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,300px),1fr))" }}>{vis[cat].map(renderCard)}</div>
               </div>
             ); })}
+            {recs.length > BRAND_LIMIT && <div style={{ textAlign: "center", marginTop: -8 }}><button type="button" className="er-btn er-btn-light" aria-expanded={allBrands} onClick={() => setAllBrands(!allBrands)}>{allBrands ? "Show less" : `Show all ${recs.length} brands`}</button></div>}
           </div>;
         })()}
         <div style={{ marginTop: 28, background: C.ink, borderRadius: 18, padding: "26px 24px", textAlign: "center" }}>
@@ -4160,19 +4189,20 @@ function TopCreators({ onList }) {
   );
 }
 /* Quick sign up / log in, right where someone is about to share (we need an account to track and pay). */
-function QuickJoin({ brand, onClose, onDone, general }) {
+function QuickJoin({ brand, onClose, onDone, general, gate }) {
   const [mode, setMode] = useState("signup");
-  const [username, setUsername] = useState(""); const [id, setId] = useState(""); const [pass, setPass] = useState("");
+  const [username, setUsername] = useState(""); const [id, setId] = useState(""); const [pass, setPass] = useState(""); const [photo, setPhoto] = useState("");
+  const onPhoto = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { setPhoto(await fileToDataURL(f, 400, 0.85)); } catch (x) { toast("Couldn't read that photo. Try another."); } };
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const isEmail = id.includes("@"); const digits = id.replace(/\D/g, "");
   const isPhone = !isEmail && /^[+\d\s().-]+$/.test(id) && digits.length >= 7;
-  const ok = mode === "signup" ? slugify(username) && (isEmail ? emailOk(id) : isPhone) && pass.length >= 6 : id.trim() && pass;
+  const ok = mode === "signup" ? slugify(username) && (gate ? isPhone : isEmail ? emailOk(id) : isPhone) && pass.length >= 6 : id.trim() && pass;
   const submit = async () => {
     if (!ok || busy) return;
     setBusy(true); setErr("");
     try {
       let r;
-      if (mode === "signup") r = await api("/influencer", { method: "POST", body: { username: slugify(username), ...(isEmail ? { email: id.trim() } : { phone: id.trim() }), password: pass } });
+      if (mode === "signup") r = await api("/influencer", { method: "POST", body: { username: slugify(username), ...(isEmail ? { email: id.trim() } : { phone: id.trim() }), password: pass, ...(photo ? { image: photo } : {}) } });
       else r = await api("/creator/login", { method: "POST", body: isEmail || isPhone ? { email: id.trim(), password: pass } : { username: id.trim(), password: pass } });
       onDone({ role: "creator", token: r.token, username: r.username });
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -4182,17 +4212,23 @@ function QuickJoin({ brand, onClose, onDone, general }) {
   return (
     <Modal onClose={onClose}>
       <div style={{ padding: "28px 26px" }}>
-        <span className="er-eyebrow">{general ? "Join Easy Recommend" : "Share & earn"}</span>
-        <h2 className="er-serif" style={{ margin: "8px 0 4px", fontSize: 25, fontWeight: 500 }}>{brand ? `Get your link for ${brand.name}` : general ? "Sign up free, earn on every share" : "Get your share links"}</h2>
-        <p style={{ margin: 0, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>A free account gives you your own link, so we can track sales from your shares and pay you the commission.</p>
+        <span className="er-eyebrow">{gate ? "Keep searching" : general ? "Join Easy Recommend" : "Share & earn"}</span>
+        <h2 className="er-serif" style={{ margin: "8px 0 4px", fontSize: 25, fontWeight: 500 }}>{gate ? "Sign up free to see results" : brand ? `Get your link for ${brand.name}` : general ? "Sign up free, earn on every share" : "Get your share links"}</h2>
+        <p style={{ margin: 0, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{gate ? "You've used your 2 free searches. A free account gives you unlimited searches and saves your circle on every device." : "A free account gives you your own link, so we can track sales from your shares and pay you the commission."}</p>
         <div className="er-ways-tabs" style={{ display: "flex", marginTop: 16, width: "100%" }}>{tab("signup", "New here")}{tab("login", "I have an account")}</div>
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          {mode === "signup" && <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+            <span style={{ position: "relative", display: "inline-flex" }}><Avatar name={slugify(username) || "?"} image={photo} size={56} />
+              <span style={{ position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: "50%", background: C.ink, color: "#fff", display: "grid", placeItems: "center", boxShadow: "0 0 0 2px #fff" }}><CameraIcon size={12} /></span></span>
+            <span><span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.ink }}>{photo ? "Change profile photo" : "Add a profile photo"}</span><span style={{ display: "block", fontSize: 12, color: C.muted }}>Optional. Shows on your list and next to your picks.</span></span>
+            <input type="file" accept="image/*" style={{ display: "none" }} onChange={onPhoto} aria-label="Profile photo" />
+          </label>}
           {mode === "signup" && <Field label="Username">
             <div style={{ display: "flex", alignItems: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 11, padding: "12px 14px" }}>
               <span style={{ fontSize: 14.5, color: C.muted }}>easyrecommend.co/@</span>
               <input autoFocus style={{ flex: 1, minWidth: 0, width: "100%", border: "none", outline: "none", background: "none", fontSize: 14.5, fontFamily: "inherit", color: C.ink }} placeholder="yourname" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} onKeyDown={enter} />
             </div></Field>}
-          <Field label={mode === "signup" ? "Email or phone number" : "Email, phone or username"}><input className="er-input" autoFocus={mode === "login"} placeholder={mode === "signup" ? "you@email.com or +1 555 123 4567" : "you@email.com or phone"} value={id} onChange={(e) => setId(e.target.value)} onKeyDown={enter} /></Field>
+          <Field label={mode === "signup" ? (gate ? "Phone number" : "Email or phone number") : "Email, phone or username"}><input className="er-input" type={mode === "signup" && gate ? "tel" : "text"} autoFocus={mode === "login"} placeholder={mode === "signup" ? (gate ? "+91 98765 43210" : "you@email.com or +1 555 123 4567") : "you@email.com or phone"} value={id} onChange={(e) => setId(e.target.value)} onKeyDown={enter} /></Field>
           <Field label="Password" hint={mode === "signup" ? "At least 6 characters." : null}><input className="er-input" type="password" placeholder={mode === "signup" ? "Create a password" : "Your password"} value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={enter} /></Field>
           <ErrBox msg={err} />
           <button className="er-btn er-btn-primary er-btn-block" disabled={!ok || busy} onClick={submit}>{busy ? "One sec…" : mode === "signup" ? <>Create account &amp; get my link <Arrow size={16} /></> : <>Log in <Arrow size={16} /></>}</button>
@@ -5068,17 +5104,17 @@ function ThreeWaysSlide({ onCreator, onShare, onAffiliate, onListPage, heading, 
   const igGrad = "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)";
   const ways = [
     { n: "1", tag: "Make a list & share", title: "Build a list of brands you love", body: "Pick your favourite brands, put one link in your bio, and earn on every sale from your list.", cta: "Create my list", act: onCreator, more: onListPage, bg: C.ink, color: C.paper },
-    { n: "2", tag: "Share & earn", title: "Share a brand you love, get a discount", body: "Share a brand to your Instagram story with your own link. Friends get a discount, and you earn when they buy.", cta: "Share a brand", act: onShare, more: onShare, bg: igGrad, color: "#fff" },
+    SHARE_BRAND && { n: "2", tag: "Share & earn", title: "Share a brand you love, get a discount", body: "Share a brand to your Instagram story with your own link. Friends get a discount, and you earn when they buy.", cta: "Share a brand", act: onShare, more: onShare, bg: igGrad, color: "#fff" },
     { n: "3", tag: "Create content", title: "Interested in creating content?", body: "Get your affiliate link, make posts, reels or videos about brands you love, and earn a commission on every sale.", note: "For serious creators, bloggers, YouTubers and more", cta: "Get my affiliate link", act: onAffiliate, more: onAffiliate, bg: C.accent, color: "#fff" },
     agents && { n: "4", tag: "AI agents", title: "Own a brand or tool? Get recommended by AI agents", body: "AI agents that shop, book and sign up for people look here for what to recommend. List your business and choose what agents earn per lead, signup or sale.", note: "For brands, apps and online tools", cta: "List for AI agents", act: () => navTo("/agentready"), more: () => navTo("/agentready"), bg: "linear-gradient(135deg,#2D1B69 0%,#6C3FA0 100%)", color: "#fff" },
-  ].filter(Boolean);
+  ].filter(Boolean).map((w, i) => ({ ...w, n: String(i + 1) }));
   return (
     <section style={bare ? {} : { background: C.paper, borderTop: `1px solid ${C.line}`, borderBottom: `1px solid ${C.line}` }}>
       <div className="er-wrap" style={{ padding: bare ? "0" : "56px 22px" }}>
         <div style={{ textAlign: "center", maxWidth: 620, margin: "0 auto 30px" }}>
           <span className="er-eyebrow">How it works</span>
-          <h2 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(26px,4vw,42px)", fontWeight: 500, letterSpacing: "-.01em" }}>{heading || (agents ? "Four ways to get started" : "Three ways to earn")}</h2>
-          <p style={{ margin: 0, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>{agents ? "Free to join. Creators earn a commission on every sale. Businesses get recommended by AI agents and pay only for results." : "Free to join. Pick one or do all three, you earn a commission on every sale either way."}</p>
+          <h2 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(26px,4vw,42px)", fontWeight: 500, letterSpacing: "-.01em" }}>{heading || (agents ? (SHARE_BRAND ? "Four ways to get started" : "Three ways to get started") : (SHARE_BRAND ? "Three ways to earn" : "Two ways to earn"))}</h2>
+          <p style={{ margin: 0, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>{agents ? "Free to join. Creators earn a commission on every sale. Businesses get recommended by AI agents and pay only for results." : `Free to join. Pick one or do ${SHARE_BRAND ? "all three" : "both"}, you earn a commission on every sale either way.`}</p>
         </div>
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))" }}>
           {ways.map((w) => (
@@ -5124,10 +5160,10 @@ function HomeSlides({ onCreator, onShare, onAffiliate, onListPage }) {
       </div>
     </section>
     )],
-    ["Share & earn", <ShareStorySlide onShare={onShare} />],
+    SHARE_BRAND && ["Share & earn", <ShareStorySlide onShare={onShare} />],
     ["Create content", <CreatorVideos limit={3} eyebrow="Create content" title="Interested in creating content? Get your affiliate link" sub="For serious creators, bloggers, YouTubers and more. Make posts, reels and videos about brands you love with your own affiliate link, and earn a commission on every sale." cta={["Get my affiliate link", onAffiliate]} />],
     ["Big payouts", <BigPayouts onCreator={onCreator} />],
-  ];
+  ].filter(Boolean);
   const n = slides.length;
   const go = (k, scroll) => { setI((k + n) % n); if (scroll && top.current) top.current.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const arrow = (dir) => <button type="button" aria-label={dir < 0 ? "Previous" : "Next"} onClick={() => go(i + dir)} style={{ flexShrink: 0, width: 38, height: 38, borderRadius: "50%", border: `1px solid ${C.line}`, background: "#fff", display: "grid", placeItems: "center", cursor: "pointer", color: C.ink }}>{dir < 0 ? <ChevL size={18} /> : <ChevR size={18} />}</button>;
@@ -5605,8 +5641,8 @@ function Landing({ agentHome, creators, session, onList, onCreator, onAdmin, onP
       </header>
 
       {agentHome ? <HomeTabs onList={onList} onCreator={onCreator} /> : <>
-      <LumaHero title={<>Share what<br />you love,<br /><span className="er-luma-grad">get paid.</span></>} onCreator={onCreator} onList={onList} onShare={onShare} link={["Are you a brand? See more", onBrands]}
-        sub="Three ways to earn: make a list of brands you love, share a brand on your story, or create content with your affiliate link. Get a commission on every sale." />
+      <LumaHero title={<>Share what<br />you love,<br /><span className="er-luma-grad">get paid.</span></>} onCreator={onCreator} onList={onList} onShare={SHARE_BRAND ? onShare : undefined} link={["Are you a brand? See more", onBrands]}
+        sub={SHARE_BRAND ? "Three ways to earn: make a list of brands you love, share a brand on your story, or create content with your affiliate link. Get a commission on every sale." : "Two ways to earn: make a list of brands you love, or create content with your affiliate link. Get a commission on every sale."} />
       <BrandStrip label="Recommend 1,000+ brands, including" />
 
       <HomeSlides onCreator={onCreator} onShare={onShare} onAffiliate={onAffiliate} onListPage={onListPage} />
@@ -5621,7 +5657,7 @@ function Landing({ agentHome, creators, session, onList, onCreator, onAdmin, onP
           {[
             { h: "For creators", links: [["Join as a creator", onCreator], ["Creator log in", onLogin]] },
             { h: "For businesses", links: [["List your business", onList], ["Business log in", onLogin]] },
-            { h: "Explore", links: [["Share a brand & earn", onShare], ["Affiliate links for creators", onAffiliate], ["For businesses", onBusinessPage], ["For creators", onInfluencerPage], ["Back to top", () => window.scrollTo({ top: 0, behavior: "smooth" })]] },
+            { h: "Explore", links: [...(SHARE_BRAND ? [["Share a brand & earn", onShare]] : []), ["Affiliate links for creators", onAffiliate], ["For businesses", onBusinessPage], ["For creators", onInfluencerPage], ["Back to top", () => window.scrollTo({ top: 0, behavior: "smooth" })]] },
           ].map((col) => (
             <div key={col.h}>
               <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: C.inkSoft }}>{col.h}</p>
@@ -6039,8 +6075,9 @@ function EasyApp() {
   useEffect(() => {
     const onAuth = (e) => { if (e.detail === "signup") setSignupOpen(true); else setLoginOpen(true); };
     const onMe = () => { const s = getSession(); if (!s) return; if (s.role === "creator") { setProfileHandle(s.username); setView("profile"); nav(`/@${s.username}`); } else { setView("mybiz"); nav("/my-business"); } };
-    window.addEventListener("er:auth", onAuth); window.addEventListener("er:me", onMe);
-    return () => { window.removeEventListener("er:auth", onAuth); window.removeEventListener("er:me", onMe); };
+    const onSess = () => setSessionState(getSession());
+    window.addEventListener("er:auth", onAuth); window.addEventListener("er:me", onMe); window.addEventListener("er:session", onSess);
+    return () => { window.removeEventListener("er:auth", onAuth); window.removeEventListener("er:me", onMe); window.removeEventListener("er:session", onSess); };
   }, []);
   const logout = () => { clearSession(); setSessionState(null); setView("home"); nav("/"); };
   const [legalOpen, setLegalOpen] = useState(false);
