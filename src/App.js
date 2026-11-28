@@ -4677,6 +4677,10 @@ function FindPage({ session, onHome, onLegal, onCreator }) {
                     </a>)}
                   </div> : <div style={{ fontSize: 13.5, color: C.muted }}>We couldn't find a shop page for this one. Google Shopping usually has lookalikes:</div>}
                   <a href={curFound.data.googleUrl} target="_blank" rel="noopener noreferrer" className="er-btn er-btn-sm er-btn-light" style={{ textDecoration: "none", marginTop: 10 }}>{curFound.data.results.length ? "More on Google Shopping" : "Find it on Google Shopping"} <Arrow size={14} /></a>
+                  {(curFound.data.shops || []).length > 0 && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 10 }}>
+                    <span style={{ fontSize: 12.5, color: C.muted, marginRight: 2 }}>Search on</span>
+                    {curFound.data.shops.map((sh) => <a key={sh.name} href={sh.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: C.ink, textDecoration: "none", border: `1px solid ${C.line}`, borderRadius: 999, padding: "4px 10px", background: "#fff", whiteSpace: "nowrap" }}>{sh.name} ↗</a>)}
+                  </div>}
                   {curFound.data.searchEntry && <iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={`<base target="_blank">${curFound.data.searchEntry}`} style={{ width: "100%", height: 64, border: "none", marginTop: 10, display: "block" }} />}
                 </>}
                 {!curFound.loading && !curFound.data && !curFound.err && <a href={cur.googleUrl} target="_blank" rel="noopener noreferrer" className="er-btn er-btn-sm er-btn-light" style={{ textDecoration: "none" }}>Find it on Google Shopping <Arrow size={14} /></a>}
