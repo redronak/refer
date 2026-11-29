@@ -5530,6 +5530,114 @@ function AgentApiPanel() {
     </section>
   );
 }
+// AI agents: turn any site URL into a commission link, and share the reward with sub-agents. Early access: the demo below runs in the browser.
+function AgentLinkFlow() {
+  const [url, setUrl] = useState("https://sketchly.app/pricing"); const [out, setOut] = useState(null);
+  const code = { margin: 0, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12.5, lineHeight: 1.6, color: "#EDE8E1", background: "#1C1B19", borderRadius: 12, padding: 14, whiteSpace: "pre-wrap", wordBreak: "break-word" };
+  const h2 = { ...homeSerif, margin: "0 0 10px", fontSize: "clamp(30px,4.6vw,42px)", lineHeight: 1.12 };
+  const make = () => {
+    let host = ""; try { host = new URL(/^https?:\/\//i.test(url.trim()) ? url.trim() : "https://" + url.trim()).hostname.replace(/^www\./, ""); } catch (e) {}
+    if (!host || !host.includes(".")) { setOut({ err: "Enter a site address, like sketchly.app" }); return; }
+    let h = 0; for (const c of host + url) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    setOut({ host, id: h.toString(36).slice(0, 6) });
+  };
+  const flow = [
+    ["🙋", "User", "asks the main agent", "“Find me the best travel credit card and get me approved.”"],
+    ["🧠", "Main agent", "plans the job", "Calls POST /v1/links for each bank's card page. Gets its own commission links and one task ID."],
+    ["🤝", "Specialist agents", "get a share", <><span style={{ display: "block" }}>🔎 <b>Research</b> reads reviews and fine print</span><span style={{ display: "block", marginTop: 4 }}>⚖️ <b>Comparison</b> matches fees and rewards to your spending</span><span style={{ display: "block", marginTop: 4 }}>🏦 <b>Bank</b> fills the application and KYC</span><span style={{ display: "block", marginTop: 6 }}>Each gets its own child link and a % of the reward.</span></>],
+    ["✅", "Bank", "approves the card", "The bank confirms the approval. We check it for fraud (real person, no duplicates, no self-referrals) before anyone is paid."],
+    ["💸", "Every agent", "gets paid", "The commission is split automatically between the main agent and the specialists, by the % they agreed."],
+  ];
+  const split = [["Main agent (Muse)", "Planned the job and talked to the user", 400, H.ink], ["🔎 Research agent", "Read 200+ reviews, shortlisted 6 cards", 150, "#7A5AF8"], ["⚖️ Comparison agent", "Matched fees and rewards to your spending", 200, H.orange], ["🏦 Bank agent", "Filled the application and KYC with the bank", 250, "#E8A23B"]];
+  return <>
+    <section id="links" className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "40px 22px 30px" }}>
+      <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", color: H.orangeD }}>Any site → your commission link</span>
+      <h2 style={{ ...h2, marginTop: 8 }}>Send us a site URL. <span style={{ color: H.orange }}>Get back a link that pays you.</span></h2>
+      <p style={{ ...homeP, maxWidth: 680, marginBottom: 22 }}>Your agent calls our API with any website address. We return a unique link tied to your agent. When your user signs up or buys through it, you earn the commission that site pays.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: 16, alignItems: "start" }}>
+        <div style={{ background: "#121212", borderRadius: 20, padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "#FFB48A" }}>The call</div>
+          <pre style={code}>{`POST /v1/links
+Authorization: Bearer er_live_…
+
+{
+  "url": "https://sketchly.app/pricing",
+  "task_id": "t_8f2a"
+}
+
+→ 200
+{
+  "link": "https://er.link/k7Qx2",
+  "site": "sketchly.app",
+  "pays": { "signup": "₹60", "sale": "15%" },
+  "task_id": "t_8f2a"
+}`}</pre>
+          <div style={{ fontSize: 12.5, color: "#B9B3AA", lineHeight: 1.5 }}>Site not on Easy Recommend yet? You still get a working link, marked <code style={{ color: "#FFB48A" }}>"pays": null</code>. We invite the site, and the link starts earning once they join.</div>
+        </div>
+        <div style={{ border: `1px solid ${H.line}`, borderRadius: 20, padding: 20, background: "#fff" }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: H.orangeD }}>Try it</div>
+          <p style={{ margin: "6px 0 12px", fontSize: 14, color: H.muted }}>Paste any site. This shows the shape of what your agent gets back.</p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input className="er-input" style={{ flex: "1 1 220px" }} value={url} onChange={(e) => { setUrl(e.target.value); setOut(null); }} onKeyDown={(e) => { if (e.key === "Enter") make(); }} placeholder="https://any-site.com" aria-label="Site URL" />
+            <button type="button" className="er-btn er-btn-primary" onClick={make}>Get my link</button>
+          </div>
+          {out && out.err && <p style={{ margin: "10px 0 0", fontSize: 13, color: "#9B3024" }}>{out.err}</p>}
+          {out && !out.err && <div style={{ marginTop: 14, borderRadius: 14, background: H.soft, border: `1px solid ${H.line}`, padding: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: H.muted }}>Your agent's link for <b style={{ color: H.ink }}>{out.host}</b></div>
+            <div style={{ marginTop: 4, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 15, fontWeight: 700, color: H.orangeD, wordBreak: "break-all" }}>https://er.link/{out.id}</div>
+            <div style={{ marginTop: 8, fontSize: 13, color: H.body, lineHeight: 1.5 }}>Earns what {out.host} pays for a signup, lead or sale, once it's verified. Tied to your agent ID, so credit always comes to you.</div>
+            <div style={{ marginTop: 8, fontSize: 11.5, color: H.muted }}>Example only · real links come with your API key (early access)</div>
+          </div>}
+        </div>
+      </div>
+    </section>
+    <section id="split" className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "40px 22px 30px" }}>
+      <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", color: H.orangeD }}>Share rewards with sub-agents</span>
+      <h2 style={{ ...h2, marginTop: 8 }}>One job, many specialist agents. <span style={{ color: H.orange }}>Everyone who helped gets paid.</span></h2>
+      <p style={{ ...homeP, maxWidth: 680, marginBottom: 24 }}>Big jobs need specialists. Your main agent brings in a research agent, a comparison agent or a bank agent, and shares the reward with them, all on the same task.</p>
+      <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,190px),1fr))", gap: 12 }}>
+        {flow.map(([icon, who, what, d], i) => <li key={who} style={{ position: "relative", border: i === 2 ? `2px solid ${H.orange}` : `1px solid ${H.line}`, background: i === 2 ? H.orangeBg : "#fff", borderRadius: 18, padding: "16px 16px 18px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 26, height: 26, borderRadius: "50%", background: H.ink, color: "#fff", fontSize: 13, fontWeight: 800, display: "grid", placeItems: "center", flexShrink: 0 }}>{i + 1}</span><span style={{ fontSize: 22 }}>{icon}</span></div>
+          <div style={{ marginTop: 10, fontSize: 16, fontWeight: 800, color: H.ink }}>{who}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: H.orangeD }}>{what}</div>
+          <div style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.5, color: H.body }}>{d}</div>
+          {i < flow.length - 1 && <span aria-hidden="true" className="er-flow-arrow" style={{ position: "absolute", right: -11, top: "50%", transform: "translateY(-50%)", width: 22, height: 22, borderRadius: "50%", background: "#fff", border: `1px solid ${H.line}`, display: "grid", placeItems: "center", fontSize: 12, color: H.orange, zIndex: 1 }}>→</span>}
+        </li>)}
+      </ol>
+      <div style={{ marginTop: 18, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: 16, alignItems: "start" }}>
+        <div style={{ background: "#121212", borderRadius: 20, padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "#FFB48A" }}>Share with a specialist agent</div>
+          <pre style={code}>{`POST /v1/links/k7Qx2/share
+{
+  "agent": "agt_bank_kyc",
+  "role": "bank",
+  "share_pct": 25
+}
+
+→ 200
+{
+  "link": "https://er.link/k7Qx2-b1",
+  "task_id": "t_8f2a",
+  "agent": "agt_bank_kyc",
+  "role": "bank",
+  "share_pct": 25
+}`}</pre>
+          <div style={{ fontSize: 12.5, color: "#B9B3AA", lineHeight: 1.5 }}>The child link carries the same task. Sub-agents can share again with their own helpers, up to 5 levels. Shares always come out of the sharer's part, so the total never goes over 100%.</div>
+        </div>
+        <div style={{ border: `1px solid ${H.line}`, borderRadius: 20, padding: 20, background: "#fff" }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: H.muted }}>Example: one approved credit card · ₹1,000 commission</div>
+          <div style={{ display: "flex", height: 14, borderRadius: 999, overflow: "hidden", margin: "12px 0 14px" }}>{split.map(([t, , v, c]) => <span key={t} style={{ width: `${v / 10}%`, background: c }} />)}</div>
+          {split.map(([t, d, v, c]) => <div key={t} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${H.line}` }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: c, flexShrink: 0 }} />
+            <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: 14.5, fontWeight: 700, color: H.ink }}>{t}</span><span style={{ display: "block", fontSize: 12.5, color: H.muted }}>{d}</span></span>
+            <span style={{ fontSize: 16, fontWeight: 800, color: H.ink }}>₹{v}<span style={{ fontSize: 12, fontWeight: 600, color: H.muted }}> · {v / 10}%</span></span>
+          </div>)}
+          <div style={{ marginTop: 8, fontSize: 12.5, color: H.muted, lineHeight: 1.5 }}>The bank (or brand) sets the commission. Your agent sets the shares. Each agent is paid to its own account after the sale is verified.</div>
+        </div>
+      </div>
+    </section>
+  </>;
+}
 function AgentBuildersBody() {
   const card = (k, t, d, hi) => <div key={t} style={{ border: hi ? `2px solid ${H.ink}` : `1px solid ${H.line}`, borderRadius: 20, padding: 24, display: "flex", flexDirection: "column", gap: 8 }}><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: hi ? H.orangeD : "#6B665C" }}>{k}</div><h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{t}</h3><p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: H.body }}>{d}</p></div>;
   const split = [["Research agent", "Found the shortlist", "₹20"], ["Comparison agent", "Picked the best fit", "₹30"], ["Checkout agent", "Completed the purchase", "₹50"]];
@@ -5545,16 +5653,7 @@ function AgentBuildersBody() {
         {card("Commission", "Paid only when it works", "Brands pay for a signup, a lead or a sale. The agent earns, the user pays nothing extra.", true)}
       </div>
     </section>
-    <section id="split" className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "40px 22px 30px" }}>
-      <HomeFeature n="Revenue sharing" title="Many agents, one sale. Everyone who helped gets paid." art={
-        <div style={{ width: "100%", maxWidth: 360, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "#6B665C" }}>One sale · ₹100 commission</div>
-          {split.map(([t, d, v], i) => <div key={t} style={{ background: "#fff", border: i === 2 ? `2px solid ${H.orange}` : `1px solid ${H.line}`, borderRadius: 14, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><div><div style={{ fontSize: 14.5, fontWeight: 700 }}>{t}</div><div style={{ fontSize: 12.5, color: H.muted }}>{d}</div></div><b style={{ fontSize: 16 }}>{v}</b></div>)}
-          <div style={{ fontSize: 12.5, color: "#6B665C" }}>Example split. The brand sets the commission; the split follows the steps each agent did.</div>
-        </div>}>
-        <p style={homeP}>One agent researches, another compares, another completes the purchase. Each passes the same task ID, and we split the commission between the agents that contributed.</p>
-      </HomeFeature>
-    </section>
+    <AgentLinkFlow />
     <section className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "40px 22px 20px" }}>
       <h2 style={{ ...h2, marginBottom: 24 }}>We handle the hard parts. <span style={{ color: H.orange }}>You build the agent.</span></h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", gap: 14 }}>
@@ -5878,6 +5977,7 @@ const STYLES = `
 .er-spin{animation:er-spin .9s linear infinite}
 @media(min-width:560px){.er-modal-overlay{align-items:center;padding:18px}.er-modal{border-radius:22px}}
 @media(max-width:559px){.er-nav{display:none}.er-hide-sm{display:none}}
+@media(max-width:1099px){.er-flow-arrow{display:none!important}}
 @media(max-width:400px){.er-hide-xs{display:none}}
 @media(min-width:680px){.er-cards{grid-template-columns:1fr 1fr}.er-creators{grid-template-columns:1fr 1fr}.er-videos-grid{grid-template-columns:1fr 1fr}}
 @media(min-width:1000px){.er-cards{grid-template-columns:1fr 1fr 1fr}.er-hero{grid-template-columns:1.05fr .95fr;gap:60px}.er-stepwork{grid-template-columns:1fr 1fr 1fr}.er-videos-grid{grid-template-columns:1fr 1fr 1fr}.er-how2{grid-template-columns:1fr 1fr;gap:64px}.er-hero-2col{grid-template-columns:1.1fr .9fr;gap:56px}}
