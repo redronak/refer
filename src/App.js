@@ -41,9 +41,15 @@ function captureSource() {
 }
 captureSource();
 function signupSource() { try { return JSON.parse(localStorage.getItem("er_src") || "null"); } catch (e) { return null; } }
+// The last recommendation list this browser opened (kept 30 days), so a signup can be credited to that list.
+function lastListSeen() { try { const x = JSON.parse(localStorage.getItem("er_last_list") || "null"); return x && Date.now() - x.at < 30 * 864e5 ? x.h : ""; } catch (e) { return ""; } }
+function noteListView(handle) {
+  try { localStorage.setItem("er_last_list", JSON.stringify({ h: handle, at: Date.now() })); } catch (e) {}
+  api("/list/view", { method: "POST", body: { handle, viewer: viewerId(), site: REFER_SITE ? "refereasy" : "easyrecommend" } }).catch(() => {});
+}
 
 async function api(path, { method = "GET", body, admin } = {}) {
-  if (method === "POST" && body && (path === "/influencer" || path === "/business")) body = { ...body, source: signupSource() };   // new signups only
+  if (method === "POST" && body && (path === "/influencer" || path === "/business")) body = { ...body, source: signupSource(), fromList: lastListSeen(), site: REFER_SITE ? "refereasy" : "easyrecommend" };   // new signups only
   const res = await fetch(API_BASE + path, {
     method,
     headers: { "Content-Type": "application/json", ...(admin ? { "x-admin-key": adminKey() } : {}) },
@@ -300,7 +306,7 @@ function OffPlatformNotice({ url, platform, username, onClose }) {
       <div style={{ padding: "30px 28px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
           <span style={{ width: 40, height: 40, borderRadius: 11, display: "grid", placeItems: "center", background: C.accentSoft, color: C.accentD, flexShrink: 0 }}><Seal size={22} /></span>
-          <h2 className="er-serif" style={{ margin: 0, fontSize: 23, fontWeight: 500 }}>Hire through Easy Recommend</h2>
+          <h2 className="er-serif" style={{ margin: 0, fontSize: 23, fontWeight: 500 }}>Hire through {SITE_NAME}</h2>
         </div>
         <p style={{ margin: "14px 0 0", fontSize: 14.5, color: C.inkSoft, lineHeight: 1.55 }}>
           You're about to visit {username ? <b>@{String(username).replace(/^@/, "")}</b> : "this creator"} on {platform || "their social platform"}. Feel free to check out their content, but book the work here.
@@ -383,7 +389,7 @@ function ClaimPage() {
   return (
     <div style={{ minHeight: "100vh", background: C.panel, padding: "14px 20px 50px" }}>
       <div style={{ maxWidth: 420, margin: "0 auto 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <a href="/" style={{ display: "flex", alignItems: "center", gap: 7, textDecoration: "none", color: C.ink }}><Seal size={17} /><span className="er-serif" style={{ fontSize: 16, fontWeight: 600, whiteSpace: "nowrap" }}>Easy Recommend</span></a>
+        <a href="/" style={{ display: "flex", alignItems: "center", gap: 7, textDecoration: "none", color: C.ink }}><Seal size={17} /><span className="er-serif" style={{ fontSize: 16, fontWeight: 600, whiteSpace: "nowrap" }}>{SITE_NAME}</span></a>
         <div style={{ display: "flex", gap: 6 }}><AccountButtons /></div>
       </div>
       <div className="er-card" style={{ maxWidth: 420, width: "100%", margin: "0 auto", padding: 0, textAlign: "center", overflow: "hidden" }}>
@@ -406,7 +412,7 @@ function ClaimPage() {
         </div></>}
         <button className="er-btn er-btn-primary er-btn-block" style={{ marginTop: 18 }} disabled={!ok} onClick={go}>{code ? <>Copy code &amp; {pname ? "shop this product" : <>continue to {name}</>}</> : pname ? "Shop this product" : <>Continue to {name}</>} <Arrow size={16} /></button>
         {site && <p style={{ margin: "8px 0 0", fontSize: 12, color: C.muted }}>Takes you to {site}</p>}
-        <p style={{ margin: "14px 0 0", fontSize: 12, color: C.muted }}>Powered by <a href="/" style={{ color: C.inkSoft, fontWeight: 600 }}>Easy Recommend</a></p>
+        <p style={{ margin: "14px 0 0", fontSize: 12, color: C.muted }}>Powered by <a href="/" style={{ color: C.inkSoft, fontWeight: 600 }}>{SITE_NAME}</a></p>
         </div>
       </div>
       <div style={{ maxWidth: 900, margin: "40px auto 0", borderTop: `1px solid ${C.line}`, paddingTop: 30 }}>
@@ -621,7 +627,7 @@ function BusinessDetail({ id, onClose, onRecommend, autoLink, onAuth }) {
           <div style={{ marginTop: 16, borderRadius: 16, overflow: "hidden", border: `1px solid ${C.line}` }}>
             <div style={{ background: "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)", padding: "11px 16px", display: "flex", alignItems: "center", gap: 9 }}>
               <Seal size={16} style={{ color: "#fff" }} />
-              <span style={{ fontWeight: 700, fontSize: 14, color: "#fff", letterSpacing: ".01em" }}>Easy Recommend</span>
+              <span style={{ fontWeight: 700, fontSize: 14, color: "#fff", letterSpacing: ".01em" }}>{SITE_NAME}</span>
               <IgIcon size={16} style={{ color: "#fff", marginLeft: "auto" }} />
             </div>
             <div style={{ padding: "15px 16px", background: "#fff" }}>
@@ -841,7 +847,7 @@ function BrandSuccess({ name, onClose, onDashboard }) {
     <div style={{ margin: "0 auto", width: 56, height: 56, display: "grid", placeItems: "center" }}><Seal size={52} /></div>
     <h2 className="er-serif" style={{ margin: "16px 0 0", fontSize: 24, fontWeight: 500 }}>{live ? "You're live! 🎉" : "Waiting for approval"}</h2>
     <p style={{ margin: "10px 0 0", fontSize: 14.5, color: C.inkSoft, lineHeight: 1.5 }}>{live
-      ? <><b>{n}</b> is now on Easy Recommend. Creators can add you to their lists and share you right away.</>
+      ? <><b>{n}</b> is now on {SITE_NAME}. Creators can add you to their lists and share you right away.</>
       : <>Thanks! We review every new online business before it goes live, usually within 24 hours. We'll text you once <b>{n}</b> is approved, and your dashboard opens then.</>}</p>
     {live ? <>
       <div style={{ marginTop: 16, background: C.accentSoft, border: `1px solid ${C.accent}`, borderRadius: 12, padding: "11px 14px", fontSize: 13.5, fontWeight: 600, color: C.accentD }}>Next: add one line to your site so sales are tracked. Takes 2 minutes.</div>
@@ -1068,7 +1074,7 @@ async function payWithCheckout({ plan, business, sessionToken, onPaid, onErr }) 
   try {
     const StripeCheckout = await loadCheckout();
     const handler = StripeCheckout.configure({
-      key: STRIPE_PK, locale: "auto", name: "Easy Recommend",
+      key: STRIPE_PK, locale: "auto", name: SITE_NAME,
       description: `${plan.title}, ${plan.tag}`, currency: "usd", amount: plan.amount * 100,
       email: business.email || "", panelLabel: "Pay {{amount}}",
       token: async (token) => {
@@ -1105,7 +1111,7 @@ async function payForHire({ creator, contentType, price, note, business, session
   try {
     const StripeCheckout = await loadCheckout();
     const handler = StripeCheckout.configure({
-      key: STRIPE_PK, locale: "auto", name: "Easy Recommend",
+      key: STRIPE_PK, locale: "auto", name: SITE_NAME,
       description: `${contentType} by @${creator.username}`, currency: "usd", amount: Math.round(price * 100),
       email: (business && business.email) || "", panelLabel: "Pay {{amount}}",
       token: async (token) => {
@@ -1378,7 +1384,7 @@ function SetupTab({ token, business, onLive }) {
           {P.alt && <p style={{ margin: "8px 0 0", fontSize: 12.5, color: C.muted }}>{P.alt}</p>}
           {!P.shopify && <details style={{ marginTop: 12, fontSize: 13, color: C.inkSoft }}>
             <summary style={{ cursor: "pointer", fontWeight: 600 }}>Someone else manages your site? Send them this</summary>
-            <CopyBox label="Copy message" text={`Hi! Can you add this one line inside the <head> of every page on ${site.trim() || "our website"}? It's for Easy Recommend (creator referrals and a share-for-discount button). Nothing else is needed.\n\n${oneLine}\n\nThanks!`} />
+            <CopyBox label="Copy message" text={`Hi! Can you add this one line inside the <head> of every page on ${site.trim() || "our website"}? It's for ${SITE_NAME} (creator referrals and a share-for-discount button). Nothing else is needed.\n\n${oneLine}\n\nThanks!`} />
           </details>}
         </div></div>
       </div>}
@@ -1904,7 +1910,7 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
   const contactIsEmail = signupEmail.includes("@");
   const contactOk = contactIsEmail ? emailOk(signupEmail) : signupEmail.replace(/\D/g, "").length >= 7;
   const [token, setToken] = useState(loggedIn ? sess.token : "");
-  const [payShown, setPayShown] = useState(false);
+  const [payShown, setPayShown] = useState(false); const [payPhoto, setPayPhoto] = useState("");
   const [payCountry, setPayCountry] = useState("United States"); const [payCountryQ, setPayCountryQ] = useState(""); const [countryOpen, setCountryOpen] = useState(false);
   const [payMethod, setPayMethod] = useState("venmo"); const [payHandle, setPayHandle] = useState(""); const [savingPay, setSavingPay] = useState(false);
   const [picked, setPicked] = useState(initialBusinessId ? [initialBusinessId] : []);
@@ -2247,12 +2253,13 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
           const pickCountry = (c) => { setPayCountry(c); setPayCountryQ(""); setCountryOpen(false); const ms = PAYOUT_BY_COUNTRY[c] || PAYOUT_BY_COUNTRY.Other; setPayMethod(ms[0][0]); setPayHandle(""); };
           const savePay = async (skip) => {
             if (!skip) {
+              if (!payPhoto) { setErr("Upload your profile photo to get paid."); return; }
               if (!payHandle.trim()) { setErr("Add your payout detail, or skip for now."); return; }
               setSavingPay(true); setErr("");
-              try { await api("/creator/me", { method: "PATCH", body: { token, ...(contactIsEmail ? { email: signupEmail.trim() } : {}), payCountry, payMethod, payHandle: payHandle.trim() } }); }
+              try { await api("/creator/me", { method: "PATCH", body: { token, image: payPhoto, ...(contactIsEmail ? { email: signupEmail.trim() } : {}), payCountry, payMethod, payHandle: payHandle.trim() } }); }
               catch (e) { setErr(e.message); setSavingPay(false); return; }
               setSavingPay(false);
-            }
+            } else if (payPhoto) { api("/creator/me", { method: "PATCH", body: { token, image: payPhoto } }).catch(() => {}); }
             setPayShown(true);
           };
           return <div style={{ paddingTop: 6 }}>
@@ -2282,6 +2289,7 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
               </div>
             </div>
             <div style={{ marginTop: 22, display: "flex", flexDirection: "column", gap: 16 }}>
+              <PhotoPick name={slugify(username)} photo={payPhoto} onPhoto={(x) => { setPayPhoto(x); setErr(""); }} />
               <Field label="Country">
                 <div style={{ position: "relative" }}>
                   <input className="er-input" placeholder="Search your country…"
@@ -2658,6 +2666,75 @@ function AdminSeedCatalog() {
 /* Admin: where signups come from, and how many came from people sharing. */
 const SOURCE_LABEL = { share: "🔁 Shared a brand", product: "🧴 Shared a product", list: "📋 Saw someone's list", affiliate: "🎬 Affiliate link", invite: "✉️ Invite link", email: "📧 Our emails", search: "🔎 Google / search", social: "📱 Social media", campaign: "📣 Campaign (utm)", referral: "🌐 Other website", direct: "⌨️ Typed / direct", unknown: "❔ Before tracking" };
 const VIRAL = ["share", "product", "list", "affiliate", "invite"];
+// Image search (/imagesearch): photos uploaded, items found, shop links found and tapped.
+function AdminImageSearch() {
+  const [days, setDays] = useState(30); const [site, setSite] = useState(""); const [d, setD] = useState(null); const [err, setErr] = useState("");
+  useEffect(() => { setD(null); setErr(""); api(`/admin/image-search?days=${days}${site ? `&site=${site}` : ""}`, { admin: true }).then(setD).catch((e) => setErr(e.message)); }, [days, site]);
+  const chip = (on, label, click) => <button type="button" onClick={click} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, borderRadius: 999, padding: "5px 11px", border: `1px solid ${on ? C.ink : C.line}`, background: on ? C.ink : "#fff", color: on ? "#fff" : C.inkSoft }}>{label}</button>;
+  const stat = (big, label, sub, hi) => <div style={{ flex: "1 1 140px", background: hi ? C.accentSoft : C.panel, borderRadius: 14, padding: "12px 14px" }}><div style={{ fontSize: 24, fontWeight: 800, color: hi ? C.accentD : C.ink }}>{big}</div><div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{label}</div>{sub && <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{sub}</div>}</div>;
+  const pills = (rows, key) => <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>{rows.map((r) => <span key={r[key]} style={{ fontSize: 12.5, fontWeight: 700, background: C.panel, borderRadius: 999, padding: "4px 10px" }}>{r[key]} · {r.n}</span>)}</div>;
+  const h = { fontSize: 12.5, fontWeight: 700, color: C.inkSoft, textTransform: "uppercase", letterSpacing: ".06em", marginTop: 16 };
+  return (
+    <div className="er-card" style={{ padding: 18, marginTop: 22 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 220, fontWeight: 700, fontSize: 16 }}>📷 Image search</div>
+        {[[1, "Today"], [7, "7 days"], [30, "30 days"], [90, "90 days"]].map(([v, l]) => <Fragment key={v}>{chip(days === v, l, () => setDays(v))}</Fragment>)}
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>{[["", "Both sites"], ["easyrecommend", "Easy Recommend"], ["refereasy", "ReferEasy"]].map(([v, l]) => <Fragment key={v || "all"}>{chip(site === v, l, () => setSite(v))}</Fragment>)}</div>
+      {err && <p style={{ color: "#9B3024", fontSize: 13 }}>{err}</p>}
+      {!d && !err && <p style={{ color: C.muted, fontSize: 13 }}>Loading…</p>}
+      {d && <>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+          {stat(d.totals.photos, "Photos uploaded", `by ${d.totals.people} people · ${d.totals.photoOkPct}% worked`)}
+          {stat(d.totals.itemSearches, "Items searched", `${d.totals.itemsWithLinksPct}% found shop links`)}
+          {stat(d.totals.exactMatches, "Exact matches", "items where we found the same product")}
+          {stat(d.totals.clicks, "Shop links tapped", `by ${d.totals.clickPeople} people`, true)}
+        </div>
+        <div style={{ marginTop: 8, fontSize: 12.5, color: C.muted }}>Average time: {d.totals.avgSecs.photo != null ? `${d.totals.avgSecs.photo}s to find items` : "–"}{d.totals.avgSecs.item != null ? ` · ${d.totals.avgSecs.item}s to find shop links` : ""}</div>
+        {d.topItems.length > 0 && <><div style={h}>Most searched items</div>{pills(d.topItems, "label")}</>}
+        {d.topShops.length > 0 && <><div style={h}>Shops people opened</div>{pills(d.topShops, "host")}</>}
+        {d.failures.length > 0 && <><div style={h}>Latest failures</div>
+          <div style={{ marginTop: 6, fontSize: 12.5, color: C.inkSoft, lineHeight: 1.6 }}>{d.failures.map((f, k) => <div key={k}>{new Date(f.at).toLocaleString()} · {f.step === "photo" ? "finding items" : `searching “${f.label}”`} · <span style={{ color: "#9B3024" }}>{f.err}</span></div>)}</div></>}
+        {!d.totals.photos && <p style={{ margin: "12px 0 0", fontSize: 13, color: C.muted }}>No image searches yet in this period. Saving starts once this update is live.</p>}
+      </>}
+    </div>
+  );
+}
+// Recommendation lists → signups: how many people opened lists, and how many then joined as a creator (affiliate) or a brand.
+function AdminListFunnel() {
+  const [days, setDays] = useState(30); const [site, setSite] = useState(""); const [d, setD] = useState(null); const [err, setErr] = useState("");
+  useEffect(() => { setD(null); setErr(""); api(`/admin/list-funnel?days=${days}${site ? `&site=${site}` : ""}`, { admin: true }).then(setD).catch((e) => setErr(e.message)); }, [days, site]);
+  const chip = (on, label, click) => <button type="button" onClick={click} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, borderRadius: 999, padding: "5px 11px", border: `1px solid ${on ? C.ink : C.line}`, background: on ? C.ink : "#fff", color: on ? "#fff" : C.inkSoft }}>{label}</button>;
+  const stat = (big, label, sub, hi) => <div style={{ flex: "1 1 140px", background: hi ? C.accentSoft : C.panel, borderRadius: 14, padding: "12px 14px" }}><div style={{ fontSize: 24, fontWeight: 800, color: hi ? C.accentD : C.ink }}>{big}</div><div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{label}</div>{sub && <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{sub}</div>}</div>;
+  const td = { padding: "8px 4px" };
+  return (
+    <div className="er-card" style={{ padding: 18, marginTop: 22 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 220, fontWeight: 700, fontSize: 16 }}>👀 Recommendation lists → signups</div>
+        {[[7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "1 year"]].map(([v, l]) => <Fragment key={v}>{chip(days === v, l, () => setDays(v))}</Fragment>)}
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>{[["", "Both sites"], ["easyrecommend", "Easy Recommend"], ["refereasy", "ReferEasy"]].map(([v, l]) => <Fragment key={v || "all"}>{chip(site === v, l, () => setSite(v))}</Fragment>)}</div>
+      {err && <p style={{ color: "#9B3024", fontSize: 13 }}>{err}</p>}
+      {!d && !err && <p style={{ color: C.muted, fontSize: 13 }}>Loading…</p>}
+      {d && <>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+          {stat(d.totals.viewers, "People who saw a list", `${d.totals.views} list views`)}
+          {stat(d.totals.affiliates, "Affiliate sign-ups", `in this period · ${d.totals.affiliatesFromLists} after seeing a list`)}
+          {stat(d.totals.creatorSignups, "Joined as creators", "after seeing a list")}
+          {stat(d.totals.brandSignups, "Brands signed up", "after seeing a list")}
+          {stat(`${d.totals.conversionPct}%`, "Joined after seeing", "of people who saw a list", true)}
+        </div>
+        <table style={{ width: "100%", marginTop: 16, borderCollapse: "collapse", fontSize: 13.5 }}>
+          <thead><tr style={{ textAlign: "left", color: C.muted, fontSize: 12 }}><th style={td}>List</th><th style={td}>People</th><th style={td}>Creators joined</th><th style={td}>Brands joined</th></tr></thead>
+          <tbody>{d.lists.map((r) => <tr key={r.list} style={{ borderTop: `1px solid ${C.line}` }}>
+            <td style={{ ...td, fontWeight: 600 }}><a href={`/@${r.list}`} target="_blank" rel="noopener noreferrer" style={{ color: C.ink }}>@{r.list}</a></td><td style={td}>{r.viewers}</td><td style={td}>{r.creatorSignups}</td><td style={td}>{r.brandSignups}</td></tr>)}
+            {!d.lists.length && <tr><td colSpan={4} style={{ padding: 12, color: C.muted }}>No list views yet in this period. Counting starts once this update is live.</td></tr>}</tbody>
+        </table>
+        <p style={{ margin: "10px 0 0", fontSize: 12, color: C.muted, lineHeight: 1.5 }}>"People" counts each browser once per list per day. A signup is credited to the last list that person opened in the 30 days before joining.</p>
+      </>}
+    </div>
+  );
+}
 function AdminGrowth() {
   const [days, setDays] = useState(30); const [d, setD] = useState(null); const [err, setErr] = useState("");
   useEffect(() => { setD(null); api(`/admin/growth?days=${days}`, { admin: true }).then(setD).catch((e) => setErr(e.message)); }, [days]);
@@ -2953,6 +3030,8 @@ function AdminPanel({ onBack, onRefresh }) {
       <p style={{ margin: "6px 0 0", fontSize: 14.5, color: C.muted }}>Approve businesses to list them under their category, or adjust their terms. Commission is admin-only.</p>
       <AdminStats />
       <AdminGrowth />
+      <AdminListFunnel />
+      <AdminImageSearch />
       <AdminSeedPopular />
       <AdminSeedProducts />
       <AdminSeedCatalog />
@@ -3126,7 +3205,7 @@ async function shareListToStory(username, bio, recs, link) {
   if (!blob) throw new Error("render failed");
   const file = new File([blob], username + "-recommendations.png", { type: "image/png" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    await navigator.share({ files: [file], title: "@" + username + " on Easy Recommend", text: "My recommendations → " + profileUrl });
+    await navigator.share({ files: [file], title: "@" + username + " on " + SITE_NAME, text: "My recommendations → " + profileUrl });
     return "shared";
   }
   const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -3145,8 +3224,10 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
   const typeOf = (k) => (AWARD_TYPES.find(([, , cats]) => cats.includes(k)) || ["other", "More picks"])[0];
   const groups = [...AWARD_TYPES.map(([key, label]) => [key, label]), ["other", "More picks"]].map(([key, label]) => ({ key, label, awards: awards.filter((a) => typeOf(a.k) === key) })).filter((g) => g.awards.length);
   // Short by default so nobody feels stuck scrolling: the first few picks, then "Show all". Picking a filter shows all of that type.
-  const LIMIT = 4; let budget = all || type ? Infinity : LIMIT;
-  const shown = groups.filter((g) => !type || g.key === type).map((g) => ({ ...g, awards: g.awards.map((a) => { const its = a.items.slice(0, Math.max(0, budget)); budget -= its.length; return { ...a, items: its, total: a.items.length }; }).filter((a) => a.items.length) })).filter((g) => g.awards.length);
+  // ReferEasy: 3 picks, then the next few blurred underneath so people can see there's more.
+  const LIMIT = REFER_SITE ? 3 : 4, PEEK = REFER_SITE ? 3 : 0, open = all || type;
+  let budget = open ? Infinity : LIMIT + PEEK, idx = 0;
+  const shown = groups.filter((g) => !type || g.key === type).map((g) => ({ ...g, awards: g.awards.map((a) => { const its = a.items.slice(0, Math.max(0, budget)).map((w) => ({ ...w, _blur: !open && idx++ >= LIMIT })); budget -= its.length; return { ...a, items: its, total: a.items.length }; }).filter((a) => a.items.length) })).filter((g) => g.awards.length);
   const hidden = all || type ? 0 : items.length - LIMIT;
   const gold = "#E7C36A", line = "#3A3550", soft = "#B9B2C9";
   const remove = async (p) => { try { await api("/creator/link/product", { method: "DELETE", body: { token: session.token, businessId: p.b.id, name: p.name } }); await reload(); } catch (e) { alert(e.message); } };
@@ -3154,7 +3235,7 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
   const chip = (key, label, n) => <button key={key || "all"} type="button" onClick={() => setType(key)} style={{ flexShrink: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: type === key ? 700 : 600, color: type === key ? "#16131F" : "#F6F1E7", background: type === key ? gold : "transparent", border: type === key ? "none" : `1px solid ${line}`, borderRadius: 999, padding: "9px 14px" }}>{label} · {n}</button>;
   // One award = a heading ("Best Moisturizer") + every product the creator picked for it; all are winners.
   const productCard = (w) => { const review = (w.review && w.review.text) || (!w.review && w.b.review && w.b.review.text);
-    return <div key={w.b.id + w.name} style={{ background: "#211D2E", border: `1px solid ${line}`, borderRadius: 20, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+    return <div key={w.b.id + w.name} aria-hidden={w._blur || undefined} inert={w._blur ? "" : undefined} style={{ background: "#211D2E", border: `1px solid ${line}`, borderRadius: 20, overflow: "hidden", display: "flex", flexDirection: "column", ...(w._blur ? { filter: "blur(7px)", opacity: 0.75, pointerEvents: "none", userSelect: "none" } : {}) }}>
       <div style={{ position: "relative" }}>
         <ProductPhoto p={{ ...w, brand: w.b }} />
         {offText(w.b) && <span style={{ position: "absolute", left: 12, bottom: 12, fontSize: 12, fontWeight: 800, color: "#16131F", background: "#fff", borderRadius: 999, padding: "5px 11px" }}>{offText(w.b)} for you</span>}
@@ -3198,7 +3279,7 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
         </Fragment>)}
         {midSlot && shown.length < 2 && <div style={{ marginTop: 10 }}>{midSlot}</div>}
       </div>
-      {(hidden > 0 || (all && !type && items.length > LIMIT)) && <div style={{ textAlign: "center", marginTop: 18 }}>
+      {(hidden > 0 || (all && !type && items.length > LIMIT)) && <div style={{ position: "relative", textAlign: "center", marginTop: 18, ...(PEEK && hidden > 0 ? { marginTop: -150, paddingTop: 110, background: "linear-gradient(180deg, rgba(22,19,31,0), #16131F 55%)" } : {}) }}>
         <button type="button" onClick={() => setAll(!all)} aria-expanded={all} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700, color: "#16131F", background: gold, border: "none", borderRadius: 999, padding: "11px 20px" }}>
           {all ? "Show less" : `Show all ${items.length} recommendations`}</button>
       </div>}
@@ -3207,8 +3288,13 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
 }
 /* ₹50 offer: make a list, share it on an Instagram story, follow our Instagram to claim. */
 const PROMO_IG = "https://www.instagram.com/podcasttru/";
-const PROMO50 = false;
-const SHARE_BRAND = false;   // "Share a brand you love, get a discount" (creator side) is hidden; set to true to bring it back   // the ₹50 offer is switched off everywhere; set to true to bring it back
+const PROMO50 = false;       // the ₹50 offer is switched off everywhere; set to true to bring it back
+const SHARE_BRAND = false;   // "Share a brand you love, get a discount" (creator side) is hidden; set to true to bring it back
+// ReferEasy (refereasy.co) is a copy of this app with a simpler homepage: make a list, create content, join as a brand.
+const REFER_SITE = false;
+// Affiliate links aren't open yet: /affiliate just signs people up and records them as affiliates. true = the brand list with Copy-link buttons.
+const AFFILIATE_LINKS = false;
+const SITE_NAME = REFER_SITE ? "ReferEasy" : "Easy Recommend";
 // The same ₹50 offer as a card inside the page (middle of the list and above the footer).
 function PromoCard({ onCreate, dark }) {
   if (!PROMO50) return null;
@@ -3260,6 +3346,7 @@ function CircleFollow({ handle, session, onCreator }) {
   const [on, setOn] = useState(() => getFriends().includes(handle));
   const [fol, setFol] = useState({ following: false, followers: 0 }); const [busy, setBusy] = useState(false);
   useEffect(() => {   // in your circle by default on open, unless you removed them before
+    noteListView(handle);   // count the view, and remember this list in case they sign up later
     if (getFriends().includes(handle)) setOn(true);
     else if (!lsGet("er_unfriended").includes(handle)) { setFriend(handle, true); setOn(true); }
     else setOn(false);
@@ -3525,7 +3612,7 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
       <div style={{ background: C.panel, borderBottom: `1px solid ${C.line}` }}>
         <div style={{ maxWidth: 720, margin: "0 auto", padding: "24px 22px 36px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <button className="er-link" onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><ChevL size={15} /> Easy Recommend</button>
+            <button className="er-link" onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><ChevL size={15} /> {SITE_NAME}</button>
             {!isOwner && <div style={{ display: "flex", gap: 8 }}><AccountButtons /></div>}
           </div>
           <div style={{ marginTop: 24, display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
@@ -3717,7 +3804,7 @@ function PageHeader({ onHome, right }) {
   return (
     <header style={{ position: "sticky", top: 0, zIndex: 30, background: "rgba(253,252,250,.82)", backdropFilter: "blur(10px)", borderBottom: `1px solid ${C.line}` }}>
       <div className="er-wrap" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
-        <button onClick={onHome} style={{ display: "flex", alignItems: "center", gap: 9, background: "none", border: "none", cursor: "pointer" }}><Seal size={20} /><span className="er-serif" style={{ fontSize: 19, fontWeight: 600, color: C.ink, whiteSpace: "nowrap" }}>Easy Recommend</span></button>
+        <button onClick={onHome} style={{ display: "flex", alignItems: "center", gap: 9, background: "none", border: "none", cursor: "pointer" }}><Seal size={20} /><span className="er-serif" style={{ fontSize: 19, fontWeight: 600, color: C.ink, whiteSpace: "nowrap" }}>{SITE_NAME}</span></button>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {/* logged out: Log in + the page's own sign-up button (or a general Sign up); logged in: My list + page action */}
           <AccountButtons compact={!!right && !(getSession() || {}).token} />
@@ -3739,7 +3826,7 @@ function PageFooter({ onLegal }) {
   return (
     <footer style={{ borderTop: `1px solid ${C.line}`, background: C.paper }}>
       <div className="er-wrap" style={{ padding: "28px 22px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>© {new Date().getFullYear()} Easy Recommend</p>
+        <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>© {new Date().getFullYear()} {SITE_NAME}</p>
         <div style={{ display: "flex", gap: 16 }}>
           <button onClick={onLegal} className="er-link" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, color: C.muted, fontWeight: 500 }}>Privacy &amp; Cookies</button>
         </div>
@@ -4070,7 +4157,7 @@ function WayVisual({ k }) {
   if (k === "share") return (
     <div style={{ maxWidth: 380, margin: "0 auto", width: "100%" }}>
       <div style={{ borderRadius: 16, overflow: "hidden", border: `1px solid ${C.line}`, background: "#fff", boxShadow: "0 12px 30px rgba(28,26,23,.10)" }}>
-        <div style={{ background: igGrad, padding: "11px 16px", display: "flex", alignItems: "center", gap: 9, color: "#fff" }}><Seal size={16} /><span style={{ fontWeight: 700, fontSize: 14 }}>Easy Recommend</span><IgIcon size={16} style={{ marginLeft: "auto" }} /></div>
+        <div style={{ background: igGrad, padding: "11px 16px", display: "flex", alignItems: "center", gap: 9, color: "#fff" }}><Seal size={16} /><span style={{ fontWeight: 700, fontSize: 14 }}>{SITE_NAME}</span><IgIcon size={16} style={{ marginLeft: "auto" }} /></div>
         <div style={{ padding: "16px" }}>
           <div style={{ fontSize: 15.5, fontWeight: 700, color: C.ink, lineHeight: 1.35 }}>Share Glow Co. with friends and earn {demoMoney(12)} on every sale.</div>
           <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 7, background: C.accentSoft, color: C.accentD, borderRadius: 999, padding: "6px 12px", fontSize: 12.5, fontWeight: 700 }}><Check size={13} /> Friends get 15% off</div>
@@ -4157,7 +4244,7 @@ function TopCreators({ onList }) {
         <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto" }}>
           <span className="er-eyebrow">Influencers</span>
           <h2 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(26px,4vw,40px)", fontWeight: 500, letterSpacing: "-.01em", color: C.ink }}>Creators across food, travel, tech, finance and comedy</h2>
-          <p style={{ margin: 0, fontSize: 14, color: C.muted, lineHeight: 1.55 }}>For reference: public follower counts. These accounts aren't affiliated with Easy Recommend.</p>
+          <p style={{ margin: 0, fontSize: 14, color: C.muted, lineHeight: 1.55 }}>For reference: public follower counts. These accounts aren't affiliated with {SITE_NAME}.</p>
         </div>
         <div style={{ maxWidth: 720, margin: "22px auto 0" }}>
           <input className="er-input" placeholder="Search by name, handle or niche" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -4179,7 +4266,7 @@ function TopCreators({ onList }) {
           {list.length === 0 && <p style={{ textAlign: "center", fontSize: 14, color: C.muted }}>No one matches “{q}”.</p>}
           {!t && !niche && list.length > 12 && <div style={{ textAlign: "center", marginTop: 14 }}><button className="er-btn er-btn-ghost er-btn-sm" onClick={() => setAll(!all)}>{all ? "Show fewer" : "Show more creators"}</button></div>}
           <div style={{ marginTop: 18, background: C.panel, border: `1px dashed ${C.line}`, borderRadius: 14, padding: "16px 18px", textAlign: "center" }}>
-            <div style={{ fontWeight: 800, fontSize: 16, color: C.ink }}>100,000+ creators on Easy Recommend</div>
+            <div style={{ fontWeight: 800, fontSize: 16, color: C.ink }}>100,000+ creators on {SITE_NAME}</div>
             <div style={{ marginTop: 4, fontSize: 13.5, color: C.muted }}>List your business free to see them all and get recommended.</div>
             {onList && <button className="er-btn er-btn-primary er-btn-sm" style={{ marginTop: 12 }} onClick={onList}>List your business <Arrow size={14} /></button>}
           </div>
@@ -4189,20 +4276,19 @@ function TopCreators({ onList }) {
   );
 }
 /* Quick sign up / log in, right where someone is about to share (we need an account to track and pay). */
-function QuickJoin({ brand, onClose, onDone, general, gate }) {
+function QuickJoin({ brand, onClose, onDone, general, gate, affiliate }) {
   const [mode, setMode] = useState("signup");
   const [username, setUsername] = useState(""); const [id, setId] = useState(""); const [pass, setPass] = useState(""); const [photo, setPhoto] = useState("");
-  const onPhoto = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { setPhoto(await fileToDataURL(f, 400, 0.85)); } catch (x) { toast("Couldn't read that photo. Try another."); } };
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const isEmail = id.includes("@"); const digits = id.replace(/\D/g, "");
   const isPhone = !isEmail && /^[+\d\s().-]+$/.test(id) && digits.length >= 7;
-  const ok = mode === "signup" ? slugify(username) && (gate ? isPhone : isEmail ? emailOk(id) : isPhone) && pass.length >= 6 : id.trim() && pass;
+  const ok = mode === "signup" ? slugify(username) && (gate ? isPhone : isEmail ? emailOk(id) : isPhone) && pass.length >= 6 && (!affiliate || photo) : id.trim() && pass;
   const submit = async () => {
     if (!ok || busy) return;
     setBusy(true); setErr("");
     try {
       let r;
-      if (mode === "signup") r = await api("/influencer", { method: "POST", body: { username: slugify(username), ...(isEmail ? { email: id.trim() } : { phone: id.trim() }), password: pass, ...(photo ? { image: photo } : {}) } });
+      if (mode === "signup") r = await api("/influencer", { method: "POST", body: { username: slugify(username), ...(isEmail ? { email: id.trim() } : { phone: id.trim() }), password: pass, ...(photo ? { image: photo } : {}), ...(affiliate ? { intent: "affiliate" } : {}) } });
       else r = await api("/creator/login", { method: "POST", body: isEmail || isPhone ? { email: id.trim(), password: pass } : { username: id.trim(), password: pass } });
       onDone({ role: "creator", token: r.token, username: r.username });
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -4212,17 +4298,12 @@ function QuickJoin({ brand, onClose, onDone, general, gate }) {
   return (
     <Modal onClose={onClose}>
       <div style={{ padding: "28px 26px" }}>
-        <span className="er-eyebrow">{gate ? "Keep searching" : general ? "Join Easy Recommend" : "Share & earn"}</span>
-        <h2 className="er-serif" style={{ margin: "8px 0 4px", fontSize: 25, fontWeight: 500 }}>{gate ? "Sign up free to see results" : brand ? `Get your link for ${brand.name}` : general ? "Sign up free, earn on every share" : "Get your share links"}</h2>
-        <p style={{ margin: 0, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{gate ? "You've used your 2 free searches. A free account gives you unlimited searches and saves your circle on every device." : "A free account gives you your own link, so we can track sales from your shares and pay you the commission."}</p>
+        <span className="er-eyebrow">{affiliate ? "Affiliate sign-up" : gate ? "Keep searching" : general ? "Join " + SITE_NAME : "Share & earn"}</span>
+        <h2 className="er-serif" style={{ margin: "8px 0 4px", fontSize: 25, fontWeight: 500 }}>{affiliate ? "Sign up as an affiliate" : gate ? "Sign up free to see results" : brand ? `Get your link for ${brand.name}` : general ? "Sign up free, earn on every share" : "Get your share links"}</h2>
+        <p style={{ margin: 0, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{affiliate ? "Free, and open to everyone. Earn a commission from 8,000+ brands like Nike and Adidas on every successful sale." : gate ? "You've used your 2 free searches. A free account gives you unlimited searches and saves your circle on every device." : "A free account gives you your own link, so we can track sales from your shares and pay you the commission."}</p>
         <div className="er-ways-tabs" style={{ display: "flex", marginTop: 16, width: "100%" }}>{tab("signup", "New here")}{tab("login", "I have an account")}</div>
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-          {mode === "signup" && <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
-            <span style={{ position: "relative", display: "inline-flex" }}><Avatar name={slugify(username) || "?"} image={photo} size={56} />
-              <span style={{ position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: "50%", background: C.ink, color: "#fff", display: "grid", placeItems: "center", boxShadow: "0 0 0 2px #fff" }}><CameraIcon size={12} /></span></span>
-            <span><span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.ink }}>{photo ? "Change profile photo" : "Add a profile photo"}</span><span style={{ display: "block", fontSize: 12, color: C.muted }}>Optional. Shows on your list and next to your picks.</span></span>
-            <input type="file" accept="image/*" style={{ display: "none" }} onChange={onPhoto} aria-label="Profile photo" />
-          </label>}
+          {mode === "signup" && <PhotoPick name={slugify(username)} photo={photo} onPhoto={setPhoto} required={!!affiliate} />}
           {mode === "signup" && <Field label="Username">
             <div style={{ display: "flex", alignItems: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 11, padding: "12px 14px" }}>
               <span style={{ fontSize: 14.5, color: C.muted }}>easyrecommend.co/@</span>
@@ -4323,7 +4404,7 @@ function ExploreHowTo({ heading, onCreator }) {
       </a>
       <div style={{ margin: "14px auto 0", maxWidth: 560, background: C.ink, color: C.paper, borderRadius: 16, padding: "20px 18px", textAlign: "center" }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "rgba(253,252,250,.6)" }}>Are you a brand?</div>
-        <div className="er-serif" style={{ marginTop: 6, fontSize: 21, lineHeight: 1.3 }}>Join Easy Recommend and let 100,000+ creators share your brand</div>
+        <div className="er-serif" style={{ marginTop: 6, fontSize: 21, lineHeight: 1.3 }}>Join {SITE_NAME} and let 100,000+ creators share your brand</div>
         <a className="er-btn" href="/brands" style={{ marginTop: 14, display: "inline-flex", textDecoration: "none", background: C.paper, color: C.ink }}>List your brand free <Arrow size={15} /></a>
       </div>
     </div>
@@ -4332,6 +4413,7 @@ function ExploreHowTo({ heading, onCreator }) {
 /* "Make a list" feature page. */
 function ListPage({ session, onHome, onLogin, onLegal, onCreator }) {
   const isCreator = session && session.role === "creator";
+  useEffect(() => { const t = setTimeout(() => onCreator && onCreator(), 250); return () => clearTimeout(t); }, []);   // /list opens "Create my list" straight away; closing it shows the how-to page
   return (
     <div>
       <PageHeader onHome={onHome} onLogin={isCreator ? null : onLogin} right={isCreator ? <button className="er-btn er-btn-primary er-btn-sm" style={{ whiteSpace: "nowrap" }} onClick={onCreator}>Add brands</button> : null} />
@@ -4478,7 +4560,69 @@ function ProductPhoto({ p }) {
   if (!p.image || bad) return <BrandArt b={p.brand} style={{ width: "100%", aspectRatio: "4 / 3" }} />;
   return <div style={{ width: "100%", aspectRatio: "4 / 3", background: "#fff", borderBottom: `1px solid ${C.line}` }}><img src={p.image} alt={p.name} loading="lazy" onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "contain" }} /></div>;
 }
-function AffiliatePage({ session, onHome, onLogin, onLegal, onAuth }) {
+// Profile photo picker used where a photo is required to get paid.
+function PhotoPick({ name, photo, onPhoto, required = true }) {
+  const pick = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { onPhoto(await fileToDataURL(f, 400, 0.85)); } catch (x) { toast("Couldn't read that photo. Try another."); } };
+  return <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", textAlign: "left", border: `1.5px dashed ${photo ? C.accent : C.line}`, background: photo ? C.accentSoft : "#fff", borderRadius: 14, padding: "10px 12px" }}>
+    <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}><Avatar name={name || "?"} image={photo} size={52} />
+      <span style={{ position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: "50%", background: C.ink, color: "#fff", display: "grid", placeItems: "center", boxShadow: "0 0 0 2px #fff" }}><CameraIcon size={12} /></span></span>
+    <span><span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.ink }}>{photo ? "✓ Photo added · tap to change" : "Upload your profile photo"}</span>
+      <span style={{ display: "block", fontSize: 12, color: C.muted }}>{required ? "Needed before you can get paid. Use a clear photo of you." : "Optional. Shows on your list and next to your picks."}</span></span>
+    <input type="file" accept="image/*" style={{ display: "none" }} onChange={pick} aria-label="Profile photo" />
+  </label>;
+}
+// For now: sign up as an affiliate (recorded), with what's on offer. The brand list with links is AffiliateLinksPage.
+const AFFILIATE_BRANDS = ["Nike", "Adidas", "Sephora", "Lululemon", "Spotify", "Airbnb", "Glossier", "Canva", "Notion", "Peloton"];
+function AffiliatePage(props) { return AFFILIATE_LINKS ? <AffiliateLinksPage {...props} /> : <AffiliateSignupPage {...props} />; }
+function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
+  const isCreator = session && session.role === "creator";
+  const [open, setOpen] = useState(false); const [done, setDone] = useState(false); const [hasPhoto, setHasPhoto] = useState(null); const [photo, setPhoto] = useState(""); const [busy, setBusy] = useState(false);
+  useEffect(() => { if (isCreator) api(`/creator/${session.username}`).then((d) => setHasPhoto(!!(d && d.image))).catch(() => setHasPhoto(false)); }, [isCreator]);
+  const join = async () => {
+    if (!isCreator) { setOpen(true); return; }
+    if (!hasPhoto && !photo) { toast("Upload your profile photo first"); return; }
+    setBusy(true);
+    try {
+      if (photo) await api("/creator/me", { method: "PATCH", body: { token: session.token, image: photo } });
+      await api("/creator/affiliate", { method: "POST", body: { token: session.token } });
+      setDone(true); toast("✓ You're signed up as an affiliate");
+    } catch (e) { toast(e.message || "Couldn't sign you up. Try again."); } finally { setBusy(false); }
+  };
+  const point = (icon, title, body) => <div className="er-card" style={{ flex: "1 1 220px", padding: "16px 18px", textAlign: "left" }}><div style={{ fontSize: 22 }}>{icon}</div><div style={{ marginTop: 6, fontSize: 16, fontWeight: 800, color: C.ink }}>{title}</div><div style={{ marginTop: 3, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{body}</div></div>;
+  return (
+    <div>
+      {open && <QuickJoin affiliate onClose={() => setOpen(false)} onDone={(sess) => { setOpen(false); onAuth(sess); setDone(true); toast("✓ You're signed up as an affiliate"); }} />}
+      <PageHeader onHome={onHome} onLogin={isCreator ? null : onLogin} right={null} />
+      <section className="er-wrap" style={{ padding: "46px 22px 30px", textAlign: "center" }}>
+        <span className="er-eyebrow">Affiliate program · Open to everyone</span>
+        <h1 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(30px,5vw,48px)", fontWeight: 500, letterSpacing: "-.015em" }}>Create content. Earn on every sale.</h1>
+        <p style={{ margin: "0 auto", maxWidth: 560, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>Promote 8,000+ brands like Nike and Adidas in your posts, reels and videos. You get paid on every successful sale.</p>
+        <div style={{ margin: "26px auto 0", maxWidth: 640, borderRadius: 20, background: C.ink, color: C.paper, padding: "22px 20px" }}>
+          <div style={{ fontSize: "clamp(34px,7vw,52px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1 }}>8,000+ brands</div>
+          <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px 22px" }}>
+            {AFFILIATE_BRANDS.map((b, i) => <span key={b} style={{ fontSize: i < 2 ? 22 : 17, fontWeight: 800, letterSpacing: "-.02em", color: i < 2 ? "#fff" : "rgba(255,255,255,.55)" }}>{b}</span>)}
+          </div>
+          <div style={{ marginTop: 10, fontSize: 12.5, color: "rgba(255,255,255,.6)" }}>and thousands more</div>
+        </div>
+        <div style={{ margin: "18px auto 0", maxWidth: 720, display: "flex", flexWrap: "wrap", gap: 12 }}>
+          {point("🛍️", "8,000+ brands", "From Nike and Adidas to beauty, tech and apps.")}
+          {point("💸", "Paid on successful sales", "Every sale is checked, then you get your commission.")}
+          {point("🙌", "Eligible for everyone", "No follower minimum. Creators, bloggers, students, anyone.")}
+        </div>
+        <div style={{ marginTop: 26 }}>
+          {done
+            ? <div className="er-card" style={{ display: "inline-block", padding: "16px 22px", background: C.accentSoft, borderColor: C.accent }}><div style={{ fontSize: 16, fontWeight: 800, color: C.accentD }}>✓ You're signed up as an affiliate</div><div style={{ marginTop: 4, fontSize: 13.5, color: C.inkSoft }}>We'll message you as soon as your affiliate links are ready.</div></div>
+            : <>{isCreator && hasPhoto === false && <div style={{ maxWidth: 380, margin: "0 auto 14px" }}><PhotoPick name={session.username} photo={photo} onPhoto={setPhoto} /></div>}
+              <button type="button" className="er-btn er-btn-primary" style={{ fontSize: 16, padding: "14px 26px" }} onClick={join} disabled={busy || (isCreator && hasPhoto === false && !photo)}>{busy ? "Saving…" : isCreator ? "Join the affiliate program" : "Sign up free"} <Arrow size={16} /></button>
+              <div style={{ marginTop: 8, fontSize: 12.5, color: C.muted }}>Takes 30 seconds. Free forever.</div></>}
+        </div>
+      </section>
+      <section className="er-wrap" style={{ padding: "0 22px 60px", textAlign: "center" }}><AffiliateHowTo /></section>
+      <PageFooter onLegal={onLegal} />
+    </div>
+  );
+}
+function AffiliateLinksPage({ session, onHome, onLogin, onLegal, onAuth }) {
   const isCreator = session && session.role === "creator";
   const [list, setList] = useState(() => cachedBusinesses()); const [q, setQ] = useState(""); const [cat, setCat] = useState("__products");
   const [links, setLinks] = useState({}); const [busy, setBusy] = useState(""); const [joinFor, setJoinFor] = useState(undefined);
@@ -4606,8 +4750,10 @@ function FindPage({ session, onHome, onLegal, onCreator }) {
     if (j && j.trace) { console.log(`[imagesearch] ${what} ${j.requestId} → HTTP ${r.status}`); j.trace.forEach((line) => console.log(`[imagesearch]   ${line}`)); }
     else console.log(`[imagesearch] ${what} HTTP ${r.status}, no log from server (old backend or the request never reached it)`);
   };
+  const siteQ = `site=${REFER_SITE ? "refereasy" : "easyrecommend"}&viewer=${encodeURIComponent(viewerId())}`;
+  const clicked = (url, match, label) => { try { api("/find/click", { method: "POST", body: { url, match, label, viewer: viewerId(), site: REFER_SITE ? "refereasy" : "easyrecommend" } }).catch(() => {}); } catch (e) {} };
   const postImage = async (path, blob) => {
-    const r = await fetch(API_BASE + path, { method: "POST", headers: { "Content-Type": blob.type || "image/jpeg" }, body: blob });
+    const r = await fetch(API_BASE + path + (path.includes("?") ? "&" : "?") + siteQ, { method: "POST", headers: { "Content-Type": blob.type || "image/jpeg" }, body: blob });
     let j = null; try { j = await r.json(); } catch (x) {}
     logTrace(path, r, j);
     if (!r.ok) throw new Error((j && j.error) || (r.status === 503 ? "Photo search is busy right now. Try again." : `Something went wrong (${r.status}). Try again.`));
@@ -4746,7 +4892,7 @@ function FindPage({ session, onHome, onLegal, onCreator }) {
                 {curFound.err && <div style={{ fontSize: 13.5, color: "#B3261E" }}>{curFound.err} <button type="button" className="er-link" onClick={() => { setFound((f) => { const n = { ...f }; delete n[sel]; return n; }); setTimeout(() => searchItem(sel), 0); }}>Try again</button></div>}
                 {curFound.data && <>
                   {curFound.data.results.length > 0 ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {curFound.data.results.map((l, k) => <a key={k} href={l.url} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", border: `1px solid ${k === 0 ? C.accent : C.line}`, borderRadius: 12, padding: "10px 12px", background: "#fff" }}>
+                    {curFound.data.results.map((l, k) => <a key={k} href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => clicked(l.url, l.match, cur && cur.label)} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", border: `1px solid ${k === 0 ? C.accent : C.line}`, borderRadius: 12, padding: "10px 12px", background: "#fff" }}>
                       <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "3px 8px", color: l.match === "exact" ? "#fff" : C.accentD, background: l.match === "exact" ? C.accent : C.accentSoft }}>{l.match === "exact" ? "Exact" : "Similar"}</span>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.title || l.site}</span>
@@ -4755,10 +4901,10 @@ function FindPage({ session, onHome, onLegal, onCreator }) {
                       <Arrow size={15} />
                     </a>)}
                   </div> : <div style={{ fontSize: 13.5, color: C.muted }}>We couldn't find a shop page for this one. Google Shopping usually has lookalikes:</div>}
-                  <a href={curFound.data.googleUrl} target="_blank" rel="noopener noreferrer" className="er-btn er-btn-sm er-btn-light" style={{ textDecoration: "none", marginTop: 10 }}>{curFound.data.results.length ? "More on Google Shopping" : "Find it on Google Shopping"} <Arrow size={14} /></a>
+                  <a href={curFound.data.googleUrl} target="_blank" rel="noopener noreferrer" onClick={() => clicked(curFound.data.googleUrl, "google", cur && cur.label)} className="er-btn er-btn-sm er-btn-light" style={{ textDecoration: "none", marginTop: 10 }}>{curFound.data.results.length ? "More on Google Shopping" : "Find it on Google Shopping"} <Arrow size={14} /></a>
                   {(curFound.data.shops || []).length > 0 && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 10 }}>
                     <span style={{ fontSize: 12.5, color: C.muted, marginRight: 2 }}>Search on</span>
-                    {curFound.data.shops.map((sh) => <a key={sh.name} href={sh.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: C.ink, textDecoration: "none", border: `1px solid ${C.line}`, borderRadius: 999, padding: "4px 10px", background: "#fff", whiteSpace: "nowrap" }}>{sh.name} ↗</a>)}
+                    {curFound.data.shops.map((sh) => <a key={sh.name} href={sh.url} target="_blank" rel="noopener noreferrer" onClick={() => clicked(sh.url, "shop", cur && cur.label)} style={{ fontSize: 12.5, fontWeight: 700, color: C.ink, textDecoration: "none", border: `1px solid ${C.line}`, borderRadius: 999, padding: "4px 10px", background: "#fff", whiteSpace: "nowrap" }}>{sh.name} ↗</a>)}
                   </div>}
                   {curFound.data.searchEntry && <iframe title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={`<base target="_blank">${curFound.data.searchEntry}`} style={{ width: "100%", height: 64, border: "none", marginTop: 10, display: "block" }} />}
                 </>}
@@ -4768,11 +4914,11 @@ function FindPage({ session, onHome, onLegal, onCreator }) {
             {res.note && <div style={{ textAlign: "center", fontSize: 12.5, color: C.muted, marginTop: 10 }}>{res.note}</div>}
           </> : <div style={{ textAlign: "center", marginBottom: 14, fontSize: 15, color: C.inkSoft }}>We couldn't spot a product in that photo. Try a closer shot with the item or label clearly visible.</div>}
 
-          {res.match && <><h2 style={{ ...h2, margin: "24px 0 12px" }}>On Easy Recommend, with a discount</h2>
+          {res.match && <><h2 style={{ ...h2, margin: "24px 0 12px" }}>On {SITE_NAME}, with a discount</h2>
             <div style={{ maxWidth: 360, margin: "0 auto" }}>{card(res.match, true)}</div></>}
 
           {res.similar && res.similar.length > 0 && <>
-            <h2 style={{ ...h2, margin: "26px 0 12px" }}>{res.match ? "You might also like" : "Similar products on Easy Recommend"}</h2>
+            <h2 style={{ ...h2, margin: "26px 0 12px" }}>{res.match ? "You might also like" : "Similar products on " + SITE_NAME}</h2>
             <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,170px),1fr))" }}>{res.similar.map((p) => card(p, false))}</div>
           </>}
         </div>}
@@ -5048,7 +5194,7 @@ function JoinChooser({ onClose, onCreator, onList }) {
   return (
     <Modal onClose={onClose}>
       <div style={{ padding: "30px 28px" }}>
-        <span className="er-eyebrow">Join Easy Recommend</span>
+        <span className="er-eyebrow">Join {SITE_NAME}</span>
         <h2 className="er-serif" style={{ margin: "8px 0 16px", fontSize: 27, fontWeight: 500 }}>How are you joining?</h2>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {opt(<Spark size={18} />, "I'm a creator", "Build your list and earn on every sale", onCreator)}
@@ -5100,12 +5246,13 @@ function ShareStorySlide({ onShare }) {
   );
 }
 /* Homepage "How it works": the three ways to earn. */
-function ThreeWaysSlide({ onCreator, onShare, onAffiliate, onListPage, heading, bare, agents }) {
+function ThreeWaysSlide({ onCreator, onShare, onAffiliate, onListPage, heading, bare, agents, brand, onList }) {
   const igGrad = "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)";
   const ways = [
     { n: "1", tag: "Make a list & share", title: "Build a list of brands you love", body: "Pick your favourite brands, put one link in your bio, and earn on every sale from your list.", cta: "Create my list", act: onCreator, more: onListPage, bg: C.ink, color: C.paper },
     SHARE_BRAND && { n: "2", tag: "Share & earn", title: "Share a brand you love, get a discount", body: "Share a brand to your Instagram story with your own link. Friends get a discount, and you earn when they buy.", cta: "Share a brand", act: onShare, more: onShare, bg: igGrad, color: "#fff" },
     { n: "3", tag: "Create content", title: "Interested in creating content?", body: "Get your affiliate link, make posts, reels or videos about brands you love, and earn a commission on every sale.", note: "For serious creators, bloggers, YouTubers and more", cta: "Get my affiliate link", act: onAffiliate, more: onAffiliate, bg: C.accent, color: "#fff" },
+    brand && { n: "4", tag: "Join as a brand", title: "Own a brand? Get recommended by creators", body: "List your brand free. Creators add you to their lists and make content about you, and you pay a commission only when someone buys.", note: "Every sale is checked for fraud before you pay", cta: "List my brand free", act: onList, more: onList, bg: "#2B4C7E", color: "#fff" },
     agents && { n: "4", tag: "AI agents", title: "Own a brand or tool? Get recommended by AI agents", body: "AI agents that shop, book and sign up for people look here for what to recommend. List your business and choose what agents earn per lead, signup or sale.", note: "For brands, apps and online tools", cta: "List for AI agents", act: () => navTo("/agentready"), more: () => navTo("/agentready"), bg: "linear-gradient(135deg,#2D1B69 0%,#6C3FA0 100%)", color: "#fff" },
   ].filter(Boolean).map((w, i) => ({ ...w, n: String(i + 1) }));
   return (
@@ -5113,8 +5260,8 @@ function ThreeWaysSlide({ onCreator, onShare, onAffiliate, onListPage, heading, 
       <div className="er-wrap" style={{ padding: bare ? "0" : "56px 22px" }}>
         <div style={{ textAlign: "center", maxWidth: 620, margin: "0 auto 30px" }}>
           <span className="er-eyebrow">How it works</span>
-          <h2 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(26px,4vw,42px)", fontWeight: 500, letterSpacing: "-.01em" }}>{heading || (agents ? (SHARE_BRAND ? "Four ways to get started" : "Three ways to get started") : (SHARE_BRAND ? "Three ways to earn" : "Two ways to earn"))}</h2>
-          <p style={{ margin: 0, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>{agents ? "Free to join. Creators earn a commission on every sale. Businesses get recommended by AI agents and pay only for results." : `Free to join. Pick one or do ${SHARE_BRAND ? "all three" : "both"}, you earn a commission on every sale either way.`}</p>
+          <h2 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(26px,4vw,42px)", fontWeight: 500, letterSpacing: "-.01em" }}>{heading || (brand ? "Three ways to get started" : agents ? (SHARE_BRAND ? "Four ways to get started" : "Three ways to get started") : (SHARE_BRAND ? "Three ways to earn" : "Two ways to earn"))}</h2>
+          <p style={{ margin: 0, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>{brand ? "Free to join. Creators earn a commission on every sale. Brands pay only when a sale happens." : agents ? "Free to join. Creators earn a commission on every sale. Businesses get recommended by AI agents and pay only for results." : `Free to join. Pick one or do ${SHARE_BRAND ? "all three" : "both"}, you earn a commission on every sale either way.`}</p>
         </div>
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))" }}>
           {ways.map((w) => (
@@ -5140,11 +5287,11 @@ function ThreeWaysSlide({ onCreator, onShare, onAffiliate, onListPage, heading, 
   );
 }
 /* Homepage sections as one slider, so the page stays short. Tabs, arrows and swipe. */
-function HomeSlides({ onCreator, onShare, onAffiliate, onListPage }) {
+function HomeSlides({ onCreator, onShare, onAffiliate, onListPage, onList }) {
   // Manual only: tabs, arrows, dots and swipe (no auto-advance).
   const [i, setI] = useState(0); const touch = useRef(null); const top = useRef(null);
   const slides = [
-    ["How it works", <ThreeWaysSlide agents onCreator={onCreator} onShare={onShare} onAffiliate={onAffiliate} onListPage={onListPage} />],
+    ["How it works", <ThreeWaysSlide agents={!REFER_SITE} brand={REFER_SITE} onList={onList} onCreator={onCreator} onShare={onShare} onAffiliate={onAffiliate} onListPage={onListPage} />],
     ["Make a list", (
     <section style={{ background: C.panel, borderTop: `1px solid ${C.line}`, borderBottom: `1px solid ${C.line}` }}>
       <div className="er-wrap" style={{ padding: "64px 22px" }}>
@@ -5620,17 +5767,17 @@ function Landing({ agentHome, creators, session, onList, onCreator, onAdmin, onP
         </button>}
       <header style={{ position: "sticky", top: 0, zIndex: 30, background: "rgba(253,252,250,.82)", backdropFilter: "blur(10px)", borderBottom: `1px solid ${C.line}` }}>
         <div className="er-wrap" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
-          <button onClick={top} style={{ display: "flex", alignItems: "center", gap: 9, background: "none", border: "none", cursor: "pointer", flexShrink: 0 }}><Seal size={20} /><span className="er-serif" style={{ fontSize: 19, fontWeight: 600, letterSpacing: "-.01em", color: C.ink, whiteSpace: "nowrap" }}>Easy Recommend</span></button>
+          <button onClick={top} style={{ display: "flex", alignItems: "center", gap: 9, background: "none", border: "none", cursor: "pointer", flexShrink: 0 }}><Seal size={20} /><span className="er-serif" style={{ fontSize: 19, fontWeight: 600, letterSpacing: "-.01em", color: C.ink, whiteSpace: "nowrap" }}>{SITE_NAME}</span></button>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {session ? <>
               {session.role === "creator"
                 ? <button className="er-btn er-btn-ghost er-btn-sm" onClick={onMyProfile}>My list</button>
                 : <button className="er-btn er-btn-ghost er-btn-sm" onClick={onMyBiz}>My business</button>}
-              <button className="er-btn er-btn-ghost er-btn-sm er-hide-sm" onClick={onShare}>Share &amp; earn</button>
+              {SHARE_BRAND && <button className="er-btn er-btn-ghost er-btn-sm er-hide-sm" onClick={onShare}>Share &amp; earn</button>}
               <button className="er-btn er-btn-ghost er-btn-sm" onClick={onSettings}>Settings</button>
               <button className="er-btn er-btn-ghost er-btn-sm" onClick={onLogout}>Log out</button>
             </> : <>
-              <button className="er-btn er-btn-ghost er-btn-sm er-hide-sm" onClick={onShare}>Share &amp; earn</button>
+              {SHARE_BRAND && <button className="er-btn er-btn-ghost er-btn-sm er-hide-sm" onClick={onShare}>Share &amp; earn</button>}
               <button className="er-btn er-btn-ghost er-btn-sm er-hide-sm" onClick={onBusinessPage}>For business</button>
               <button className="er-btn er-btn-ghost er-btn-sm er-hide-sm" onClick={onInfluencerPage}>For creators</button>
               <button className="er-btn er-btn-ghost er-btn-sm" style={{ whiteSpace: "nowrap" }} onClick={onLogin}>Log in</button>
@@ -5642,16 +5789,16 @@ function Landing({ agentHome, creators, session, onList, onCreator, onAdmin, onP
 
       {agentHome ? <HomeTabs onList={onList} onCreator={onCreator} /> : <>
       <LumaHero title={<>Share what<br />you love,<br /><span className="er-luma-grad">get paid.</span></>} onCreator={onCreator} onList={onList} onShare={SHARE_BRAND ? onShare : undefined} link={["Are you a brand? See more", onBrands]}
-        sub={SHARE_BRAND ? "Three ways to earn: make a list of brands you love, share a brand on your story, or create content with your affiliate link. Get a commission on every sale." : "Two ways to earn: make a list of brands you love, or create content with your affiliate link. Get a commission on every sale."} />
+        sub={SHARE_BRAND ? "Three ways to earn: make a list of brands you love, share a brand on your story, or create content with your affiliate link. Get a commission on every sale." : REFER_SITE ? "Make a list of brands you love and earn, or create content and earn a commission on every sale. Own a brand? Join free and pay only on sales." : "Two ways to earn: make a list of brands you love, or create content with your affiliate link. Get a commission on every sale."} />
       <BrandStrip label="Recommend 1,000+ brands, including" />
 
-      <HomeSlides onCreator={onCreator} onShare={onShare} onAffiliate={onAffiliate} onListPage={onListPage} />
+      <HomeSlides onCreator={onCreator} onShare={onShare} onAffiliate={onAffiliate} onListPage={onListPage} onList={onList} />
       </>}
 
       <footer style={{ borderTop: `1px solid ${C.line}` }}>
         <div className="er-wrap" style={{ padding: "44px 22px 6px", display: "grid", gap: 28, gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))" }}>
           <div style={{ minWidth: 180 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Seal size={18} /><span className="er-serif" style={{ fontSize: 18, fontWeight: 600 }}>Easy Recommend</span></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Seal size={18} /><span className="er-serif" style={{ fontSize: 18, fontWeight: 600 }}>{SITE_NAME}</span></div>
             <p style={{ margin: "10px 0 0", fontSize: 13.5, color: C.muted, lineHeight: 1.5, maxWidth: 260 }}>A network where creators earn on the businesses they actually trust.</p>
           </div>
           {[
@@ -5668,7 +5815,7 @@ function Landing({ agentHome, creators, session, onList, onCreator, onAdmin, onP
           ))}
         </div>
         <div className="er-wrap" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "26px 22px", marginTop: 22, borderTop: `1px solid ${C.line}` }}>
-          <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>© {new Date().getFullYear()} Easy Recommend · Recommendations worth passing on</p>
+          <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>© {new Date().getFullYear()} {SITE_NAME} · Recommendations worth passing on</p>
           <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
             <button onClick={onLegal} className="er-link" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, color: C.muted, fontWeight: 500 }}>Privacy &amp; Cookies</button>
           </div>
@@ -5880,7 +6027,7 @@ function RetentionPage() {
       <header style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(251,250,248,.86)", backdropFilter: "blur(10px)", borderBottom: `1px solid ${C.line}` }}>
         <div className="rb-wrap" style={{ height: 64, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <a href={SITE_URL} style={{ display: "flex", alignItems: "center", gap: 9, textDecoration: "none", flexShrink: 0 }}>
-            <Seal size={21} /><span className="rb-serif" style={{ fontSize: 19.5, fontWeight: 600, letterSpacing: "-.01em", color: C.ink, whiteSpace: "nowrap" }}>Easy Recommend</span>
+            <Seal size={21} /><span className="rb-serif" style={{ fontSize: 19.5, fontWeight: 600, letterSpacing: "-.01em", color: C.ink, whiteSpace: "nowrap" }}>{SITE_NAME}</span>
           </a>
           <RBtn kind="primary" as="a" href={SITE_URL} style={{ padding: "10px 16px", fontSize: 14 }}>Go to easyrecommend.co</RBtn>
         </div>
@@ -5903,8 +6050,8 @@ function RetentionPage() {
 
       <footer style={{ borderTop: `1px solid ${C.line}` }}>
         <div className="rb-wrap" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between", padding: "26px 22px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Seal size={18} /><span className="rb-serif" style={{ fontSize: 16, fontWeight: 600 }}>Easy Recommend</span></div>
-          <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>© {new Date().getFullYear()} Easy Recommend · formerly RetentionBase</p>
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}><Seal size={18} /><span className="rb-serif" style={{ fontSize: 16, fontWeight: 600 }}>{SITE_NAME}</span></div>
+          <p style={{ margin: 0, fontSize: 12.5, color: C.muted }}>© {new Date().getFullYear()} {SITE_NAME} · formerly RetentionBase</p>
           <a href={SITE_URL} className="rb-foot-link" style={{ fontSize: 13.5, color: C.inkSoft, fontWeight: 500, textDecoration: "none" }}>easyrecommend.co</a>
         </div>
       </footer>
@@ -5964,7 +6111,7 @@ function CookieBar({ onLearnMore }) {
   if (!show) return null;
   return (
     <div style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 60, maxWidth: 720, margin: "0 auto", background: C.ink, color: C.paper, borderRadius: 16, padding: "16px 18px", boxShadow: "0 12px 44px rgba(0,0,0,.28)", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-      <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, flex: 1, minWidth: 210, color: "rgba(253,252,250,.85)" }}>We use essential cookies to keep you signed in and improve Easy Recommend. See our <button onClick={onLearnMore} style={{ background: "none", border: "none", color: C.paper, textDecoration: "underline", cursor: "pointer", font: "inherit", padding: 0 }}>Privacy &amp; Cookie Policy</button>.</p>
+      <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, flex: 1, minWidth: 210, color: "rgba(253,252,250,.85)" }}>We use essential cookies to keep you signed in and improve {SITE_NAME}. See our <button onClick={onLearnMore} style={{ background: "none", border: "none", color: C.paper, textDecoration: "underline", cursor: "pointer", font: "inherit", padding: 0 }}>Privacy &amp; Cookie Policy</button>.</p>
       <div style={{ display: "flex", gap: 8 }}>
         <button className="er-btn er-btn-ghost er-btn-sm" style={{ color: "#fff", borderColor: "rgba(255,255,255,.3)" }} onClick={() => decide("declined")}>Decline</button>
         <button className="er-btn er-btn-sm" style={{ background: C.paper, color: C.ink }} onClick={() => decide("accepted")}>Accept</button>
@@ -6141,7 +6288,7 @@ function EasyApp() {
     <div className="er-root">
       <GlobalAlerts />
       {signupOpen && <QuickJoin general onClose={() => setSignupOpen(false)} onDone={(sess) => { setSignupOpen(false); login(sess); toast("✓ You're in! You'll stay logged in on this device"); }} />}
-      {(view === "home" || view === "classic") && <Landing agentHome={view === "home"} businesses={businesses} creators={creators} loading={loading} error={error} session={session}
+      {(view === "home" || view === "classic") && <Landing agentHome={view === "home" && !REFER_SITE} businesses={businesses} creators={creators} loading={loading} error={error} session={session}
         onList={() => setBrandOpen(true)} onCreator={() => { setCreatorPreselect(null); setCreatorOpen(true); }} onAdmin={goAdmin} onProfile={goProfile} onOpenBusiness={(id) => setDetailId(id)}
         onLogin={() => setLoginOpen(true)} onLogout={logout} onMyProfile={() => session && goProfile(session.username)} onMyBiz={() => { setView("mybiz"); nav("/my-business"); }} onSettings={goSettings} onLegal={() => setLegalOpen(true)} onBusinessPage={goBusinessPage} onInfluencerPage={goInfluencerPage} onBrands={goBrands} onShare={goShare} onAffiliate={goAffiliate} onListPage={goListPage} />}
       {view === "claim" && <ClaimPage />}
