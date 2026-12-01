@@ -5684,7 +5684,7 @@ function HomeTabs({ onList, onCreator }) {
   const HERO = {
     ai: { badge: <><Spark size={13} /> Built for AI agents like Meta's Muse</>, h1: <>Let AI agents bring you <span style={{ color: H.orange }}>customers.</span></>,
       p: "Let agents like Muse and Grokbot find your site, and pay them on successful sales, signups or leads.",
-      ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"] },
+      ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"], trust: "250+" },
     creators: { badge: "For brands · creators recommend you", h1: <>Get recommended by <span style={{ color: H.orange }}>influencers.</span></>,
       p: "Creators add your products to their wishlists and share them on Instagram, YouTube and WhatsApp. Their followers trust them, so they buy. You pay only per signup and per sale, and we check every one for fraud first.",
       ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"] },
@@ -5728,6 +5728,10 @@ function HomeTabs({ onList, onCreator }) {
           <div style={{ display: "flex", gap: "8px 18px", flexWrap: "wrap", justifyContent: "center", fontSize: 13.5, color: H.muted }}>
             {HERO.ticks.map((t) => <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><HTick s={15} />{t}</span>)}
           </div>
+          {HERO.trust && <div style={{ marginTop: 18, display: "inline-flex", alignItems: "center", gap: 10, background: "#fff", border: `1px solid ${H.line}`, borderRadius: 999, padding: "7px 16px 7px 8px", boxShadow: "0 6px 18px -12px rgba(120,60,20,.35)" }}>
+            <span aria-hidden="true" style={{ display: "flex" }}>{["#D9481B", "#17150F", "#E8A23B", "#0F6B4F"].map((c, i) => <span key={c} style={{ width: 24, height: 24, borderRadius: "50%", background: c, marginLeft: i ? -7 : 0, boxShadow: "0 0 0 2px #fff", display: "grid", placeItems: "center", color: "#fff", fontSize: 11, fontWeight: 800 }}>{["S", "M", "L", "K"][i]}</span>)}</span>
+            <span style={{ fontSize: 14, color: H.ink }}>Trusted by <b>{HERO.trust} merchants</b></span>
+          </div>}
         </section>
         {brands ? <AgentJobs /> : tab === "creators" ? <CreatorShowcase /> : tab === "agents" ? <AgentApiPanel /> : (
           <section aria-label="A creator's wishlist and earnings" style={{ maxWidth: 1060, margin: "0 auto", padding: "10px 22px 60px", display: "flex", justifyContent: "center", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
