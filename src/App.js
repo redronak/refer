@@ -27,7 +27,7 @@ function captureSource() {
     let host = ""; try { host = ref ? new URL(ref).hostname.replace(/^www\./, "") : ""; } catch (e) {}
     const own = host && window.location.hostname.replace(/^www\./, "") === host;
     let src;
-    if (path === "/claim" && q.get("by")) src = { type: q.get("pname") ? "product" : q.get("src") === "aff" ? "affiliate" : q.get("src") === "list" ? "list" : "share", by: q.get("by") };
+    if (path === "/claim" && q.get("by")) src = { type: q.get("pname") ? "product" : (q.get("src") === "aff" || q.get("src") === "afl") ? "affiliate" : q.get("src") === "list" ? "list" : "share", by: q.get("by") };
     else if (/^\/@[a-z0-9_.-]+/i.test(path)) src = { type: "list", by: path.slice(2).split("/")[0] };
     else if (q.get("ref")) src = { type: "invite", by: q.get("ref") };
     else if (/email/i.test(q.get("utm_medium") || "") || /email|newsletter|mail/i.test(q.get("utm_source") || "")) src = { type: "email", by: q.get("utm_campaign") || q.get("utm_source") || "" };
@@ -2666,6 +2666,40 @@ function AdminSeedCatalog() {
 /* Admin: where signups come from, and how many came from people sharing. */
 const SOURCE_LABEL = { share: "🔁 Shared a brand", product: "🧴 Shared a product", list: "📋 Saw someone's list", affiliate: "🎬 Affiliate link", invite: "✉️ Invite link", email: "📧 Our emails", search: "🔎 Google / search", social: "📱 Social media", campaign: "📣 Campaign (utm)", referral: "🌐 Other website", direct: "⌨️ Typed / direct", unknown: "❔ Before tracking" };
 const VIRAL = ["share", "product", "list", "affiliate", "invite"];
+// Affiliates: who joined (with follower counts) and every URL they generated.
+function AdminAffiliates() {
+  const [d, setD] = useState(null); const [err, setErr] = useState(""); const [tab, setTab] = useState("links");
+  useEffect(() => { api("/admin/affiliates", { admin: true }).then(setD).catch((e) => setErr(e.message)); }, []);
+  const stat = (big, label, sub) => <div style={{ flex: "1 1 130px", background: C.panel, borderRadius: 14, padding: "12px 14px" }}><div style={{ fontSize: 22, fontWeight: 800, color: C.ink }}>{big}</div><div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{label}</div>{sub && <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{sub}</div>}</div>;
+  const td = { padding: "7px 4px", verticalAlign: "top" }; const f = (n) => (n == null ? "–" : n.toLocaleString());
+  const chip = (v, l) => <button type="button" onClick={() => setTab(v)} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, borderRadius: 999, padding: "5px 11px", border: `1px solid ${tab === v ? C.ink : C.line}`, background: tab === v ? C.ink : "#fff", color: tab === v ? "#fff" : C.inkSoft }}>{l}</button>;
+  return (
+    <div className="er-card" style={{ padding: 18, marginTop: 22 }}>
+      <div style={{ fontWeight: 700, fontSize: 16 }}>🔗 Affiliates</div>
+      {err && <p style={{ color: "#9B3024", fontSize: 13 }}>{err}</p>}
+      {!d && !err && <p style={{ color: C.muted, fontSize: 13 }}>Loading…</p>}
+      {d && <>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+          {stat(f(d.totals.affiliates), "Affiliates", `${d.totals.over2k} with 2,000+ followers`)}
+          {stat(f(d.totals.followerReach), "Total followers", `${d.totals.withFollowers} shared a count`)}
+          {stat(f(d.totals.links), "URLs generated")}
+          {stat(f(d.totals.clicks), "Clicks on them")}
+          {stat(f(d.totals.sales), "Sales from them")}
+        </div>
+        <div style={{ display: "flex", gap: 6, marginTop: 14 }}>{chip("links", "URLs generated")}{chip("people", "Affiliates")}</div>
+        <div style={{ overflowX: "auto" }}><table style={{ width: "100%", marginTop: 10, borderCollapse: "collapse", fontSize: 13 }}>
+          {tab === "links" ? <><thead><tr style={{ textAlign: "left", color: C.muted, fontSize: 12 }}><th style={td}>When</th><th style={td}>Affiliate</th><th style={td}>Followers</th><th style={td}>Brand</th><th style={td}>Clicks</th><th style={td}>Sales</th><th style={td}>Commission</th><th style={td}>Site</th></tr></thead>
+            <tbody>{d.links.map((l, k) => <tr key={k} style={{ borderTop: `1px solid ${C.line}` }}><td style={td}>{new Date(l.at).toLocaleString()}</td><td style={{ ...td, fontWeight: 600 }}>@{l.username}</td><td style={td}>{f(l.followers)}</td><td style={td}>{l.brand}{!l.tracked && <div style={{ fontSize: 11, color: "#9B5B00" }}>no tracking yet</div>}</td><td style={td}>{l.clicks}</td><td style={td}>{l.sales}{l.salesValue > 0 && <div style={{ fontSize: 11, color: C.muted }}>{money(l.salesValue, l.currency || VIEWER_CUR)} sold</div>}</td>
+                <td style={td}>{l.commission > 0 ? <>{money(l.commission, l.currency || VIEWER_CUR)}<div style={{ fontSize: 11, color: C.muted }}>creator {money(l.creatorEarn, l.currency || VIEWER_CUR)}{l.pending > 0 ? ` · ${money(l.pending, l.currency || VIEWER_CUR)} pending` : ""}</div></> : "–"}</td><td style={td}>{l.site === "refereasy" ? "ReferEasy" : "Easy Recommend"}</td></tr>)}
+              {!d.links.length && <tr><td colSpan={8} style={{ padding: 12, color: C.muted }}>No URLs generated yet.</td></tr>}</tbody></>
+          : <><thead><tr style={{ textAlign: "left", color: C.muted, fontSize: 12 }}><th style={td}>Affiliate</th><th style={td}>Followers</th><th style={td}>Joined</th><th style={td}>URLs</th><th style={td}>Clicks</th><th style={td}>Sales</th><th style={td}>Contact</th></tr></thead>
+            <tbody>{d.affiliates.map((a) => <tr key={a.username} style={{ borderTop: `1px solid ${C.line}` }}><td style={{ ...td, fontWeight: 600 }}><a href={`/@${a.username}`} target="_blank" rel="noopener noreferrer" style={{ color: C.ink }}>@{a.username}</a></td><td style={td}>{f(a.followers)}</td><td style={td}>{a.joined ? new Date(a.joined).toLocaleDateString() : "–"}</td><td style={td}>{a.links}</td><td style={td}>{a.clicks}</td><td style={td}>{a.sales}</td><td style={td}>{a.contact}</td></tr>)}
+              {!d.affiliates.length && <tr><td colSpan={7} style={{ padding: 12, color: C.muted }}>No affiliates yet.</td></tr>}</tbody></>}
+        </table></div>
+      </>}
+    </div>
+  );
+}
 // Image search (/imagesearch): photos uploaded, items found, shop links found and tapped.
 function AdminImageSearch() {
   const [days, setDays] = useState(30); const [site, setSite] = useState(""); const [d, setD] = useState(null); const [err, setErr] = useState("");
@@ -3032,6 +3066,7 @@ function AdminPanel({ onBack, onRefresh }) {
       <AdminGrowth />
       <AdminListFunnel />
       <AdminImageSearch />
+      <AdminAffiliates />
       <AdminSeedPopular />
       <AdminSeedProducts />
       <AdminSeedCatalog />
@@ -4278,17 +4313,17 @@ function TopCreators({ onList }) {
 /* Quick sign up / log in, right where someone is about to share (we need an account to track and pay). */
 function QuickJoin({ brand, onClose, onDone, general, gate, affiliate }) {
   const [mode, setMode] = useState("signup");
-  const [username, setUsername] = useState(""); const [id, setId] = useState(""); const [pass, setPass] = useState(""); const [photo, setPhoto] = useState("");
+  const [username, setUsername] = useState(""); const [id, setId] = useState(""); const [pass, setPass] = useState(""); const [photo, setPhoto] = useState(""); const [followers, setFollowers] = useState("");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const isEmail = id.includes("@"); const digits = id.replace(/\D/g, "");
   const isPhone = !isEmail && /^[+\d\s().-]+$/.test(id) && digits.length >= 7;
-  const ok = mode === "signup" ? slugify(username) && (gate ? isPhone : isEmail ? emailOk(id) : isPhone) && pass.length >= 6 && (!affiliate || photo) : id.trim() && pass;
+  const ok = mode === "signup" ? slugify(username) && (gate ? isPhone : isEmail ? emailOk(id) : isPhone) && pass.length >= 6 && (!affiliate || (photo && followers.trim() !== "")) : id.trim() && pass;
   const submit = async () => {
     if (!ok || busy) return;
     setBusy(true); setErr("");
     try {
       let r;
-      if (mode === "signup") r = await api("/influencer", { method: "POST", body: { username: slugify(username), ...(isEmail ? { email: id.trim() } : { phone: id.trim() }), password: pass, ...(photo ? { image: photo } : {}), ...(affiliate ? { intent: "affiliate" } : {}) } });
+      if (mode === "signup") r = await api("/influencer", { method: "POST", body: { username: slugify(username), ...(isEmail ? { email: id.trim() } : { phone: id.trim() }), password: pass, ...(photo ? { image: photo } : {}), ...(affiliate ? { intent: "affiliate", followers: followers.replace(/[^0-9]/g, "") } : {}) } });
       else r = await api("/creator/login", { method: "POST", body: isEmail || isPhone ? { email: id.trim(), password: pass } : { username: id.trim(), password: pass } });
       onDone({ role: "creator", token: r.token, username: r.username });
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
@@ -4304,6 +4339,7 @@ function QuickJoin({ brand, onClose, onDone, general, gate, affiliate }) {
         <div className="er-ways-tabs" style={{ display: "flex", marginTop: 16, width: "100%" }}>{tab("signup", "New here")}{tab("login", "I have an account")}</div>
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
           {mode === "signup" && <PhotoPick name={slugify(username)} photo={photo} onPhoto={setPhoto} required={!!affiliate} />}
+          {mode === "signup" && affiliate && <Field label="How many followers do you have?"><input className="er-input" inputMode="numeric" placeholder="e.g. 12000 (your biggest account)" value={followers} onChange={(e) => setFollowers(e.target.value.replace(/[^0-9,]/g, ""))} /></Field>}
           {mode === "signup" && <Field label="Username">
             <div style={{ display: "flex", alignItems: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 11, padding: "12px 14px" }}>
               <span style={{ fontSize: 14.5, color: C.muted }}>easyrecommend.co/@</span>
@@ -4576,22 +4612,26 @@ const AFFILIATE_BRANDS = ["Nike", "Adidas", "Sephora", "Lululemon", "Spotify", "
 function AffiliatePage(props) { return AFFILIATE_LINKS ? <AffiliateLinksPage {...props} /> : <AffiliateSignupPage {...props} />; }
 function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
   const isCreator = session && session.role === "creator";
-  const [open, setOpen] = useState(false); const [done, setDone] = useState(false); const [hasPhoto, setHasPhoto] = useState(null); const [photo, setPhoto] = useState(""); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (isCreator) api(`/creator/${session.username}`).then((d) => setHasPhoto(!!(d && d.image))).catch(() => setHasPhoto(false)); }, [isCreator]);
+  const [open, setOpen] = useState(false); const [me, setMe] = useState(null); const [photo, setPhoto] = useState(""); const [fol, setFol] = useState(""); const [busy, setBusy] = useState(false);
+  const load = () => api("/affiliate/me", { method: "POST", body: { token: session.token } }).then(setMe).catch(() => setMe({ affiliate: false, followers: null, image: false, links: [] }));
+  useEffect(() => { if (isCreator) load(); else setMe(null); }, [isCreator && session.token]);
+  if (isCreator && me && me.affiliate) return <AffiliateDashboard session={session} me={me} setMe={setMe} onHome={onHome} onLegal={onLegal} />;
+  const needPhoto = isCreator && me && !me.image, needFol = isCreator && me && me.followers == null;
   const join = async () => {
     if (!isCreator) { setOpen(true); return; }
-    if (!hasPhoto && !photo) { toast("Upload your profile photo first"); return; }
+    if (needPhoto && !photo) { toast("Upload your profile photo first"); return; }
+    if (needFol && !fol.trim()) { toast("Add your follower count"); return; }
     setBusy(true);
     try {
       if (photo) await api("/creator/me", { method: "PATCH", body: { token: session.token, image: photo } });
-      await api("/creator/affiliate", { method: "POST", body: { token: session.token } });
-      setDone(true); toast("✓ You're signed up as an affiliate");
+      await api("/creator/affiliate", { method: "POST", body: { token: session.token, ...(fol.trim() ? { followers: fol.replace(/[^0-9]/g, "") } : {}) } });
+      toast("✓ You're signed up as an affiliate"); await load();
     } catch (e) { toast(e.message || "Couldn't sign you up. Try again."); } finally { setBusy(false); }
   };
   const point = (icon, title, body) => <div className="er-card" style={{ flex: "1 1 220px", padding: "16px 18px", textAlign: "left" }}><div style={{ fontSize: 22 }}>{icon}</div><div style={{ marginTop: 6, fontSize: 16, fontWeight: 800, color: C.ink }}>{title}</div><div style={{ marginTop: 3, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{body}</div></div>;
   return (
     <div>
-      {open && <QuickJoin affiliate onClose={() => setOpen(false)} onDone={(sess) => { setOpen(false); onAuth(sess); setDone(true); toast("✓ You're signed up as an affiliate"); }} />}
+      {open && <QuickJoin affiliate onClose={() => setOpen(false)} onDone={(sess) => { setOpen(false); onAuth(sess); toast("✓ You're signed up as an affiliate"); }} />}
       <PageHeader onHome={onHome} onLogin={isCreator ? null : onLogin} right={null} />
       <section className="er-wrap" style={{ padding: "46px 22px 30px", textAlign: "center" }}>
         <span className="er-eyebrow">Affiliate program · Open to everyone</span>
@@ -4606,18 +4646,116 @@ function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
         </div>
         <div style={{ margin: "18px auto 0", maxWidth: 720, display: "flex", flexWrap: "wrap", gap: 12 }}>
           {point("🛍️", "8,000+ brands", "From Nike and Adidas to beauty, tech and apps.")}
-          {point("💸", "Paid on successful sales", "Every sale is checked, then you get your commission.")}
+          {point("💸", "Paid on successful sales", "Every sale is checked, then you're paid 14 days later.")}
           {point("🙌", "Eligible for everyone", "No follower minimum. Creators, bloggers, students, anyone.")}
         </div>
         <div style={{ marginTop: 26 }}>
-          {done
-            ? <div className="er-card" style={{ display: "inline-block", padding: "16px 22px", background: C.accentSoft, borderColor: C.accent }}><div style={{ fontSize: 16, fontWeight: 800, color: C.accentD }}>✓ You're signed up as an affiliate</div><div style={{ marginTop: 4, fontSize: 13.5, color: C.inkSoft }}>We'll message you as soon as your affiliate links are ready.</div></div>
-            : <>{isCreator && hasPhoto === false && <div style={{ maxWidth: 380, margin: "0 auto 14px" }}><PhotoPick name={session.username} photo={photo} onPhoto={setPhoto} /></div>}
-              <button type="button" className="er-btn er-btn-primary" style={{ fontSize: 16, padding: "14px 26px" }} onClick={join} disabled={busy || (isCreator && hasPhoto === false && !photo)}>{busy ? "Saving…" : isCreator ? "Join the affiliate program" : "Sign up free"} <Arrow size={16} /></button>
-              <div style={{ marginTop: 8, fontSize: 12.5, color: C.muted }}>Takes 30 seconds. Free forever.</div></>}
+          {(needPhoto || needFol) && <div style={{ maxWidth: 380, margin: "0 auto 14px", display: "flex", flexDirection: "column", gap: 12, textAlign: "left" }}>
+            {needPhoto && <PhotoPick name={session.username} photo={photo} onPhoto={setPhoto} />}
+            {needFol && <Field label="How many followers do you have?"><input className="er-input" inputMode="numeric" placeholder="e.g. 12000 (your biggest account)" value={fol} onChange={(e) => setFol(e.target.value.replace(/[^0-9,]/g, ""))} /></Field>}
+          </div>}
+          <button type="button" className="er-btn er-btn-primary" style={{ fontSize: 16, padding: "14px 26px" }} onClick={join} disabled={busy || (isCreator && !me)}>{busy ? "Saving…" : isCreator ? "Join the affiliate program" : "Sign up free"} <Arrow size={16} /></button>
+          <div style={{ marginTop: 8, fontSize: 12.5, color: C.muted }}>Takes 30 seconds. Free forever.</div>
         </div>
       </section>
       <section className="er-wrap" style={{ padding: "0 22px 60px", textAlign: "center" }}><AffiliateHowTo /></section>
+      <PageFooter onLegal={onLegal} />
+    </div>
+  );
+}
+// Money from several brands may be in different currencies: show "₹1,200 + $40" rather than mixing them.
+const sumByCur = (rows, key) => { const m = {}; rows.forEach((r) => { if (r[key] > 0) m[r.currency || VIEWER_CUR] = (m[r.currency || VIEWER_CUR] || 0) + r[key]; }); const parts = Object.entries(m).map(([c, v]) => money(v, c)); return parts.length ? parts.join(" + ") : money(0); };
+// Rough monthly earnings: ~20% of followers see a post, 2% of them tap, 3% of those buy.
+const AFF_RATE = 0.2 * 0.02 * 0.03;
+function EarnCalc({ followers, perSale }) {
+  const [posts, setPosts] = useState(4);
+  const sales = followers * AFF_RATE * posts, mid = sales * perSale;
+  const fmt = (v) => money(Math.max(0, Math.round(v)));
+  return (
+    <div style={{ border: `1px dashed ${C.line}`, borderRadius: 12, padding: "10px 12px" }}>
+      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", color: C.inkSoft }}>Earnings calculator</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 12.5, color: C.muted }}>Posts a month:</span>
+        {[1, 2, 4, 8].map((n) => <button key={n} type="button" onClick={() => setPosts(n)} aria-pressed={posts === n} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, borderRadius: 999, padding: "3px 10px", border: `1px solid ${posts === n ? C.ink : C.line}`, background: posts === n ? C.ink : "#fff", color: posts === n ? "#fff" : C.inkSoft }}>{n}</button>)}
+      </div>
+      <div style={{ marginTop: 8, fontSize: 18, fontWeight: 800, color: C.accentD }}>{fmt(mid * 0.5)} – {fmt(mid * 2)} <span style={{ fontSize: 12.5, fontWeight: 600, color: C.muted }}>a month</span></div>
+      <div style={{ fontSize: 11.5, color: C.muted, lineHeight: 1.45 }}>For {followers.toLocaleString()} followers. Estimate only: about 20% of followers see a post, 2% tap, 3% buy. Real results vary.</div>
+    </div>
+  );
+}
+function AffiliateDashboard({ session, me, setMe, onHome, onLegal }) {
+  const [list, setList] = useState(() => cachedBusinesses()); const [q, setQ] = useState(""); const [busy, setBusy] = useState(""); const [edit, setEdit] = useState(false); const [fol, setFol] = useState(me.followers == null ? "" : String(me.followers));
+  useEffect(() => { fetchBusinesses(session.token).then(setList).catch(() => setList((l) => l || [])); }, []);
+  const links = Object.fromEntries((me.links || []).map((l) => [l.businessId, l]));
+  const followers = me.followers || 0;
+  const t = q.trim().toLowerCase();
+  const shown = (list || []).filter((b) => !t || [b.name, b.blurb, ...(b.categories || [])].join(" ").toLowerCase().includes(t))
+    .sort((a, b) => ((b.earn && b.earn.est) || 0) - ((a.earn && a.earn.est) || 0));
+  const generate = async (b) => {
+    const have = links[b.id]; if (have) { const ok = await copyText(have.url); toast(ok ? "✓ Link copied" : "Tap Copy again"); return; }
+    setBusy(b.id);
+    try {
+      const r = await api("/affiliate/link", { method: "POST", body: { token: session.token, businessId: b.id, site: REFER_SITE ? "refereasy" : "easyrecommend" } });
+      setMe((m) => ({ ...m, links: [...(m.links || []), { businessId: b.id, url: r.url, clicks: r.clicks || 0 }] }));
+      const ok = await copyText(r.url); toast(ok ? "✓ Your link is ready and copied" : "Your link is ready");
+    } catch (e) { toast(e.message || "Couldn't make your link. Try again."); } finally { setBusy(""); }
+  };
+  const saveFol = async () => {
+    try { const r = await api("/affiliate/followers", { method: "POST", body: { token: session.token, followers: fol.replace(/[^0-9]/g, "") } }); setMe((m) => ({ ...m, followers: r.followers })); setEdit(false); toast("✓ Saved"); }
+    catch (e) { toast(e.message || "Couldn't save"); }
+  };
+  return (
+    <div>
+      <PageHeader onHome={onHome} onLogin={null} right={null} />
+      <section className="er-wrap" style={{ padding: "34px 22px 10px" }}>
+        <span className="er-eyebrow">Affiliate dashboard</span>
+        <h1 className="er-serif" style={{ margin: "8px 0 6px", fontSize: "clamp(28px,4.6vw,42px)", fontWeight: 500 }}>Pick a brand. Generate your link. Earn.</h1>
+        <p style={{ margin: 0, fontSize: 14.5, color: C.muted, lineHeight: 1.55, maxWidth: 640 }}>Put your link in your posts, reels, videos or bio. When someone buys through it, you earn the commission shown, paid after the payout time once the sale is confirmed.</p>
+        <div style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="er-card" style={{ padding: "10px 14px", display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: 13, color: C.muted }}>Your followers</span>
+            {edit ? <><input className="er-input" style={{ width: 130, height: 34 }} inputMode="numeric" value={fol} onChange={(e) => setFol(e.target.value.replace(/[^0-9,]/g, ""))} autoFocus /><button type="button" className="er-btn er-btn-sm er-btn-primary" onClick={saveFol}>Save</button></>
+              : <><b style={{ fontSize: 15 }}>{me.followers == null ? "Not set" : followers.toLocaleString()}</b><button type="button" className="er-link" onClick={() => setEdit(true)}>Edit</button></>}
+          </div>
+          <div className="er-card" style={{ padding: "10px 14px", fontSize: 13, color: C.muted }}>Links made <b style={{ color: C.ink, fontSize: 15 }}>{(me.links || []).length}</b> · Clicks <b style={{ color: C.ink, fontSize: 15 }}>{(me.links || []).reduce((a, l) => a + (l.clicks || 0), 0)}</b> · Sales <b style={{ color: C.ink, fontSize: 15 }}>{(me.links || []).reduce((a, l) => a + (l.sales || 0), 0)}</b></div>
+        </div>
+        <div style={{ marginTop: 10, display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ flex: "1 1 200px", background: C.panel, borderRadius: 14, padding: "12px 14px" }}><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", color: C.inkSoft }}>Pending</div><div style={{ fontSize: 22, fontWeight: 800, color: C.ink }}>{sumByCur(me.links || [], "pending")}</div><div style={{ fontSize: 12, color: C.muted }}>Sales still in the payout wait</div></div>
+          <div style={{ flex: "1 1 200px", background: C.accentSoft, borderRadius: 14, padding: "12px 14px" }}><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", color: C.accentD }}>Earned</div><div style={{ fontSize: 22, fontWeight: 800, color: C.accentD }}>{sumByCur(me.links || [], "earned")}</div><div style={{ fontSize: 12, color: C.accentD }}>Confirmed commission, ready to pay out</div></div>
+        </div>
+        {followers < 2000 && <p style={{ margin: "10px 0 0", fontSize: 12.5, color: C.muted }}>Earnings estimates show once you have 2,000+ followers.</p>}
+        <input className="er-input" style={{ marginTop: 16, maxWidth: 520 }} placeholder="Search brands or categories" value={q} onChange={(e) => setQ(e.target.value)} />
+      </section>
+      <section className="er-wrap" style={{ padding: "10px 22px 70px" }}>
+        {list === null && <p style={{ color: C.muted }}>Loading brands…</p>}
+        {list && !shown.length && <p style={{ color: C.muted }}>No brands match{q ? ` “${q}”` : ""}.</p>}
+        <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,290px),1fr))" }}>
+          {shown.map((b) => { const ei = earnInfo(b), e = b.earn || {}, link = links[b.id], perSale = e.est > 0 ? toViewer(e.est, e.currency, e.fx) : 0; return (
+            <div key={b.id} className="er-card" style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+              <BrandArt b={b} style={{ width: "100%", aspectRatio: "16/9" }} />
+              <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
+                <div>
+                  <div style={{ fontSize: 16.5, fontWeight: 800, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</div>
+                  <div style={{ fontSize: 12.5, color: C.muted }}>{(b.categories || []).join(" · ")}</div>
+                </div>
+                <div style={{ background: ei ? C.accentSoft : C.panel, borderRadius: 10, padding: "9px 11px" }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", color: ei ? C.accentD : C.muted }}>Commission</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: ei ? C.accentD : C.muted, marginTop: 2 }}>{ei ? ei.line : "Commission coming soon"}</div>
+                  {ei && ei.sub && <div style={{ fontSize: 12, color: C.accentD, marginTop: 1 }}>{ei.sub}</div>}
+                  <div style={{ fontSize: 12.5, color: C.inkSoft, marginTop: 6 }}>⏱ Payout: {b.payoutDays || 14} days after the sale is confirmed</div>
+                  <div style={{ fontSize: 12, marginTop: 3, color: b.tracked ? C.accentD : "#9B5B00" }}>{b.tracked ? "✓ Sales tracked automatically" : "⚠ Sales tracking not set up by this brand yet"}</div>
+                </div>
+                {followers >= 2000 && perSale > 0 && <EarnCalc followers={followers} perSale={perSale} />}
+                <button type="button" onClick={() => generate(b)} disabled={busy === b.id} style={{ marginTop: "auto", width: "100%", display: "flex", alignItems: "center", gap: 8, background: link ? C.accentSoft : C.ink, border: link ? `1.5px solid ${C.accent}` : "none", borderRadius: 12, padding: link ? "6px 6px 6px 12px" : "12px 14px", cursor: "pointer", fontFamily: "inherit", justifyContent: link ? "flex-start" : "center", color: link ? C.ink : "#fff" }}>
+                  {link ? <><span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{link.url.replace(/^https?:\/\//, "")}</span>
+                    <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, background: C.ink, color: "#fff", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, fontWeight: 800 }}><Copy size={13} /> Copy</span></>
+                    : <span style={{ fontSize: 14.5, fontWeight: 800 }}>{busy === b.id ? "Generating…" : "Generate my URL"}</span>}
+                </button>
+                {link && <div style={{ fontSize: 12, color: C.muted, marginTop: -4 }}>{link.clicks || 0} click{link.clicks === 1 ? "" : "s"} · {link.sales || 0} sale{link.sales === 1 ? "" : "s"}{link.pending > 0 ? ` · ${money(link.pending, link.currency || VIEWER_CUR)} pending` : ""}{link.earned > 0 ? ` · ${money(link.earned, link.currency || VIEWER_CUR)} earned` : ""}{link.pending > 0 && link.nextPayout ? ` · next payout ${new Date(link.nextPayout).toLocaleDateString()}` : ""}</div>}
+              </div>
+            </div>); })}
+        </div>
+      </section>
       <PageFooter onLegal={onLegal} />
     </div>
   );
