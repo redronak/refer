@@ -127,6 +127,31 @@ function fileToDataURL(file, max = 1000, quality = 0.82) {
     img.src = url;
   });
 }
+// Reads any photo a person picks (JPG, PNG, WebP, GIF, BMP, AVIF, iPhone HEIC/HEIF, any size) into a small JPEG.
+function bitmapToDataURL(bmp, max, quality) {
+  let width = bmp.width, height = bmp.height;
+  if (width > height && width > max) { height = Math.round(height * max / width); width = max; }
+  else if (height >= width && height > max) { width = Math.round(width * max / height); height = max; }
+  const c = document.createElement("canvas"); c.width = width; c.height = height;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, width, height); g.drawImage(bmp, 0, 0, width, height);
+  return c.toDataURL("image/jpeg", quality);
+}
+let heicLib = null;
+function loadHeic() {
+  if (window.heic2any) return Promise.resolve(window.heic2any);
+  if (!heicLib) heicLib = new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"; sc.onload = () => (window.heic2any ? res(window.heic2any) : rej(new Error("heic"))); sc.onerror = () => { heicLib = null; rej(new Error("heic")); }; document.head.appendChild(sc); });
+  return heicLib;
+}
+async function anyPhotoToDataURL(file, max = 400, quality = 0.85) {
+  if (file.type && /^(video|audio)\//.test(file.type)) throw new Error("not a photo");
+  try { return await fileToDataURL(file, max, quality); } catch (e) {}
+  if (window.createImageBitmap) { try { return bitmapToDataURL(await createImageBitmap(file), max, quality); } catch (e) {} }
+  if (/hei[cf]/i.test(file.type || "") || /\.(heic|heif)$/i.test(file.name || "")) {
+    const conv = await loadHeic(); let out = await conv({ blob: file, toType: "image/jpeg", quality: 0.9 }); if (Array.isArray(out)) out = out[0];
+    return await fileToDataURL(out, max, quality);
+  }
+  throw new Error("unreadable");
+}
 // Persistent login session: { role:'creator'|'brand', token, username?, phone? }
 function getSession() { try { return JSON.parse(localStorage.getItem("er_session") || "null"); } catch (e) { return null; } }
 function saveSession(s) { try { localStorage.setItem("er_session", JSON.stringify(s)); } catch (e) {} }
@@ -236,6 +261,7 @@ function parseRoute() {
   if (p === "/affiliate") return { view: "affiliate", handle: null };
   if (p === "/list") return { view: "listpage", handle: null };
   if (p === "/influencers") return { view: "influencers", handle: null };
+  if (p.toLowerCase() === "/influencerlist") return { view: "influencerlist", handle: null };
   // Creator links (easyrecommend.co/r/name/brand) are tracked + redirected by the backend.
   if (/^\/r\/[^/]+\/[^/]+/.test(p)) { window.location.replace(API_BASE + window.location.pathname + (window.location.search || "")); return { view: "redirecting", handle: null }; }
   if (p === "/claim") return { view: "claim", handle: null };
@@ -523,7 +549,7 @@ async function drawBrandStory(b) {
   }
   const pw = 640, ph = 116, px = (W - pw) / 2, py = H - 300; round(px, py, pw, ph, 58); g.fillStyle = "rgba(17,17,17,0.85)"; g.fill();
   g.fillStyle = "#fff"; g.font = `800 46px ${sans}`; g.fillText("Tap the link to shop →", W / 2, py + 74);
-  g.fillStyle = "rgba(255,255,255,0.85)"; g.font = `600 36px ${sans}`; g.fillText("easyrecommend.co", W / 2, H - 110);
+  g.fillStyle = "rgba(255,255,255,0.85)"; g.font = `600 36px ${sans}`; g.fillText(SITE_HOST, W / 2, H - 110);
   return cv;
 }
 async function shareBrandToStory(b, url) {
@@ -534,6 +560,71 @@ async function shareBrandToStory(b, url) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: b.name, text: url }); return "shared"; }
   const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   return "saved";
+}
+/* "Promote <site>" story, one card for creators, one for brands. */
+async function drawPromoStory() {
+  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"); const sans = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#FF5A5F"); bg.addColorStop(0.55, "#FF385C"); bg.addColorStop(1, "#FC642D"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = (x, y, r, col) => { const rg = g.createRadialGradient(x, y, 30, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
+  glow(W * 0.9, H * 0.05, 700, "rgba(255,210,130,0.45)"); glow(W * 0.05, H * 0.95, 760, "rgba(214,41,118,0.40)");
+  const round = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const fit = (t, wt, size, maxW, min = 26) => { let fs = size; g.font = `${wt} ${fs}px ${sans}`; while (fs > min && g.measureText(t).width > maxW) { fs -= 2; g.font = `${wt} ${fs}px ${sans}`; } return fs; };
+  const wrap = (t, maxW) => { const out = []; let l = ""; t.split(" ").forEach((w) => { const tt = l ? l + " " + w : w; if (g.measureText(tt).width > maxW && l) { out.push(l); l = w; } else l = tt; }); if (l) out.push(l); return out; };
+  g.textAlign = "center";
+  g.font = `800 40px ${sans}`; const lw = g.measureText(SITE_NAME).width + 70; round((W - lw) / 2, 120, lw, 76, 38); g.fillStyle = "rgba(255,255,255,0.22)"; g.fill(); g.fillStyle = "#fff"; g.fillText(SITE_NAME, W / 2, 172);
+  g.shadowColor = "rgba(0,0,0,.15)"; g.shadowBlur = 24; g.fillStyle = "#fff";
+  fit("Earn and grow", 900, 92, W - 140); g.fillText("Earn and grow", W / 2, 320); fit("with creators", 900, 92, W - 140); g.fillText("with creators", W / 2, 415); g.shadowBlur = 0;
+  const card = (y, h, tag, tagCol, head, body, cta, ctaCol, icon) => {
+    g.save(); g.shadowColor = "rgba(80,10,20,.28)"; g.shadowBlur = 50; g.shadowOffsetY = 20; round(80, y, W - 160, h, 44); g.fillStyle = "#fff"; g.fill(); g.restore();
+    g.textAlign = "left"; const x = 140;
+    g.font = `800 30px ${sans}`; const tw = g.measureText(tag).width + 44; round(x, y + 56, tw, 56, 28); g.fillStyle = tagCol + "22"; g.fill(); g.fillStyle = tagCol; g.fillText(tag, x + 22, y + 95);
+    g.font = `72px ${sans}`; g.fillText(icon, W - 230, y + 120);
+    g.fillStyle = "#1C1A17"; g.font = `900 58px ${sans}`; const hl = wrap(head, W - 300); hl.forEach((l, i) => g.fillText(l, x, y + 190 + i * 68)); let yy = y + 190 + (hl.length - 1) * 68 + 62;
+    g.fillStyle = "#5E5A52"; g.font = `500 36px ${sans}`; const bl = wrap(body, W - 300); bl.forEach((l, i) => g.fillText(l, x, yy + i * 48)); yy += bl.length * 48 + 40;
+    g.textAlign = "center"; g.font = `800 38px ${sans}`; const cw = g.measureText(cta).width + 90; round(x, yy, cw, 88, 44); g.fillStyle = ctaCol; g.fill(); g.fillStyle = "#fff"; g.fillText(cta + "  →", x + cw / 2, yy + 58);
+  };
+  card(490, 560, "FOR CREATORS", "#D6246E", "Want to earn from your content?", `Join ${SITE_NAME}, share the brands you love, and earn commission on every sale.`, "Join as an influencer", "#1C1A17", "🎥");
+  card(1085, 620, "FOR BRANDS", "#0F7A55", "Want influencers to promote your brand?", "List your brand. Creators share it with their followers, and you pay commission only when it sells.", "List your brand", "#FF385C", "🛍️");
+  g.textAlign = "center"; round((W - 600) / 2, 1740, 600, 100, 50); g.fillStyle = "#1C1A17"; g.fill(); g.fillStyle = "#fff"; g.font = `800 42px ${sans}`; g.fillText("Tap the link to join →", W / 2, 1804);
+  g.fillStyle = "rgba(255,255,255,0.9)"; g.font = `600 36px ${sans}`; g.fillText(SITE_HOST, W / 2, 1888);
+  return cv;
+}
+async function sharePromoStory(url) {
+  const cv = await drawPromoStory();
+  const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+  if (!blob) throw new Error("render failed");
+  const file = new File([blob], slugify(SITE_NAME) + "-story.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: SITE_NAME, text: url }); return "shared"; }
+  const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+  return "saved";
+}
+function PromotePopup({ username, onClose }) {
+  const url = `${window.location.origin}/${username ? "?ref=" + encodeURIComponent(username) : ""}`;
+  const [copied, setCopied] = useState(false); const [preview, setPreview] = useState(""); const [busy, setBusy] = useState(false);
+  const copy = async () => { const ok = await copyText(url); if (ok) toast("✓ Link copied"); setCopied(ok); setTimeout(() => setCopied(false), 1800); };
+  const generate = () => { setBusy(true); drawPromoStory().then((cv) => setPreview(cv.toDataURL("image/jpeg", 0.82))).catch(() => toast("Couldn't make the story. Try again.")).finally(() => setBusy(false)); };
+  const igGrad = "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)";
+  return (
+    <Modal onClose={onClose}>
+      <div style={{ padding: "26px 24px", textAlign: "center" }}>
+        <h2 className="er-serif" style={{ margin: "0 0 4px", fontSize: 24, fontWeight: 500 }}>Promote {SITE_NAME}</h2>
+        <p style={{ margin: 0, fontSize: 13.5, color: C.muted }}>Invite creators who want to earn from their content, and brands who want creators to promote them.</p>
+        <div style={{ marginTop: 16, textAlign: "left", fontSize: 12, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>Your link</div>
+        <button type="button" onClick={copy} style={{ marginTop: 6, width: "100%", display: "flex", alignItems: "center", gap: 8, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: "11px 12px", cursor: "pointer", fontFamily: "inherit" }}>
+          <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 13.5, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{url.replace(/^https?:\/\//, "")}</span>
+          <span style={{ flexShrink: 0, fontSize: 12.5, fontWeight: 700, color: copied ? C.accentD : C.ink, display: "inline-flex", alignItems: "center", gap: 4 }}>{copied ? <><Check size={13} /> Copied</> : "Copy"}</span>
+        </button>
+        {!preview ? <button className="er-btn er-btn-primary er-btn-block" style={{ marginTop: 16 }} disabled={busy} onClick={generate}>{busy ? "Making your story…" : "Generate Instagram story"}</button> : <>
+          <div style={{ margin: "16px auto 0", width: 170, aspectRatio: "9/16", borderRadius: 16, overflow: "hidden", background: C.panel, boxShadow: "0 14px 30px -14px rgba(0,0,0,.4)" }}>
+            <img src={preview} alt={`${SITE_NAME} promo story`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          </div>
+          <button className="er-btn er-btn-block" onClick={() => startIgShare(url, () => sharePromoStory(url))} style={{ marginTop: 16, border: "none", color: "#fff", background: igGrad, boxShadow: "0 2px 10px rgba(214,41,118,.3)" }}>Share to Instagram story</button>
+          <p style={{ margin: "8px 0 0", fontSize: 12.5, color: C.muted }}>We copy your link. In your story, add a <b>🔗 LINK</b> sticker and paste it.</p>
+        </>}
+      </div>
+    </Modal>
+  );
 }
 /* Share one brand to your Instagram story with your own link (auto-copied for the link sticker). */
 function LinkPopup({ business, product, onClose }) {
@@ -1996,7 +2087,7 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
   const contactIsEmail = signupEmail.includes("@");
   const contactOk = contactIsEmail ? emailOk(signupEmail) : signupEmail.replace(/\D/g, "").length >= 7;
   const [token, setToken] = useState(loggedIn ? sess.token : "");
-  const [payShown, setPayShown] = useState(false); const [payPhoto, setPayPhoto] = useState("");
+  const [payShown, setPayShown] = useState(false); const [payPhoto, setPayPhoto] = useState(""); const [payNudge, setPayNudge] = useState(false);
   const [payCountry, setPayCountry] = useState("United States"); const [payCountryQ, setPayCountryQ] = useState(""); const [countryOpen, setCountryOpen] = useState(false);
   const [payMethod, setPayMethod] = useState("venmo"); const [payHandle, setPayHandle] = useState(""); const [savingPay, setSavingPay] = useState(false);
   const [picked, setPicked] = useState(initialBusinessId ? [initialBusinessId] : []);
@@ -2250,7 +2341,7 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
           <div><h2 className="er-serif" style={{ margin: 0, fontSize: 27, fontWeight: 500 }}>Your list is ready 🎉</h2><p style={{ margin: "6px 0 0", fontSize: 14, color: C.muted }}>Create a free account to publish it and get your link. Pick a username and add your email or phone.</p></div>
           <Field label="Username" hint="This becomes your public profile link.">
             <div style={{ display: "flex", alignItems: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 11, padding: "13px 14px" }}>
-              <span style={{ fontSize: 15, color: C.muted }}>easyrecommend.co/@</span>
+              <span style={{ fontSize: 15, color: C.muted }}>{SITE_HOST}/@</span>
               <input autoFocus style={{ flex: 1, minWidth: 0, width: "100%", border: "none", outline: "none", background: "none", fontSize: 15, fontFamily: "inherit", color: C.ink }} placeholder="yourname" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} /></div></Field>
           <Field label="Email or phone number" hint="So you can log back in and get paid.">
             <input className="er-input" placeholder="you@email.com or +1 555 123 4567" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} /></Field>
@@ -2339,7 +2430,7 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
           const pickCountry = (c) => { setPayCountry(c); setPayCountryQ(""); setCountryOpen(false); const ms = PAYOUT_BY_COUNTRY[c] || PAYOUT_BY_COUNTRY.Other; setPayMethod(ms[0][0]); setPayHandle(""); };
           const savePay = async (skip) => {
             if (!skip) {
-              if (!payPhoto) { setErr("Upload your profile photo to get paid."); return; }
+              if (!payPhoto) { setPayNudge(true); setErr("Add a profile photo to get paid. Any photo of you works."); return; }
               if (!payHandle.trim()) { setErr("Add your payout detail, or skip for now."); return; }
               setSavingPay(true); setErr("");
               try { await api("/creator/me", { method: "PATCH", body: { token, image: payPhoto, ...(contactIsEmail ? { email: signupEmail.trim() } : {}), payCountry, payMethod, payHandle: payHandle.trim() } }); }
@@ -2375,7 +2466,7 @@ function CreatorModal({ businesses, initialBusinessId, onClose, onRefresh, onLog
               </div>
             </div>
             <div style={{ marginTop: 22, display: "flex", flexDirection: "column", gap: 16 }}>
-              <PhotoPick name={slugify(username)} photo={payPhoto} onPhoto={(x) => { setPayPhoto(x); setErr(""); }} />
+              <PhotoPick name={slugify(username)} photo={payPhoto} nudge={payNudge} onPhoto={(x) => { setPayPhoto(x); setPayNudge(false); setErr(""); }} />
               <Field label="Country">
                 <div style={{ position: "relative" }}>
                   <input className="er-input" placeholder="Search your country…"
@@ -3266,9 +3357,12 @@ async function drawListStory(username, recs) {
   g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.15)"; g.shadowBlur = 24;
   // Tiles: the creator's picked products first (product photo + name), then brands with no product picked.
   const prodTiles = recs.flatMap((b) => (b.products || []).map((p) => ({ name: p.name, photos: p.image ? [p.image] : b.photos, discount: b.discount, discountText: b.discountText, isProduct: true })));
-  const tiles = [...prodTiles, ...recs.filter((b) => !(b.products || []).length)];
-  g.font = `900 92px ${sans}`; g.fillText(prodTiles.length ? "Products I love" : "Brands I like", W / 2, 340);
-  g.font = `800 64px ${sans}`; g.fillText("and would recommend :)", W / 2, 425); g.shadowBlur = 0;
+  // ReferEasy: when the creator picked products, the story shows only those product photos.
+  const tiles = prodTiles.length ? prodTiles : [...prodTiles, ...recs.filter((b) => !(b.products || []).length)];
+  {
+    const [l1, l2] = prodTiles.length ? ["Checkout the products", "I recommend"] : ["Checkout the brands", "I recommend"];
+    fit(l1, 900, 84, W - 2 * 70); g.fillText(l1, W / 2, 335); fit(l2, 900, 84, W - 2 * 70); g.fillText(l2, W / 2, 428); g.shadowBlur = 0;
+  }
   // tiles with real photos
   const items = tiles.slice(0, 6), n = items.length;
   const imgs = await Promise.all(items.map((b) => loadStoryImage((b.photos || [])[0])));
@@ -3313,7 +3407,7 @@ async function drawListStory(username, recs) {
   // CTA + footer
   const pw = 600, ph = 104, px = (W - pw) / 2, py = H - 250; round(px, py, pw, ph, 52); g.fillStyle = "rgba(17,17,17,0.88)"; g.fill();
   g.fillStyle = "#fff"; g.font = `800 42px ${sans}`; g.fillText("Tap the link to shop →", W / 2, py + 67);
-  g.fillStyle = "rgba(255,255,255,0.9)"; g.font = `600 36px ${sans}`; g.fillText("easyrecommend.co/@" + username, W / 2, H - 92);
+  g.fillStyle = "rgba(255,255,255,0.9)"; g.font = `600 36px ${sans}`; g.fillText(SITE_HOST + "/@" + username, W / 2, H - 92);
   return cv;
 }
 /* Story image of a creator's list, shared to Instagram. Copies the profile link first so it can be
@@ -3336,8 +3430,10 @@ async function shareListToStory(username, bio, recs, link) {
    grouped by type (Skincare, Makeup, Hair, Fragrance, Grooming) with filter chips. */
 const AWARD_TYPES = [["skincare", "Skincare", ["moisturizer", "sunscreen", "facewash", "serum", "bodylotion"]], ["makeup", "Makeup", ["lipstick", "foundation", "eyes"]], ["hair", "Hair", ["shampoo", "hairoil"]], ["fragrance", "Fragrance", ["perfume_women", "perfume_men", "deo"]], ["grooming", "Grooming", ["beard", "shaving"]]];
 const awardTitle = (t) => t.split(" ").map((w) => (["for", "and", "&"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
-function AwardsSection({ recs, username, isOwner, session, reload, onShare, midSlot }) {
-  const [type, setType] = useState(""); const [all, setAll] = useState(false);
+function AwardsSection({ recs, username, isOwner, session, reload, onShare, midSlot, expanded, onExpand, moreLabel }) {
+  const forceMore = !!moreLabel;   // brands are waiting behind the button even if all picks already show
+  const [type, setType] = useState(""); const [allOwn, setAllOwn] = useState(false);
+  const all = expanded === undefined ? allOwn : expanded, setAll = onExpand || setAllOwn;   // ReferEasy: one shared "Show all" for picks and brands
   const items = recs.flatMap((b) => (b.products || []).map((p) => ({ ...p, b })));
   if (!items.length) return null;
   const awards = []; items.forEach((p) => { const k = p.category || "_other"; let a = awards.find((x) => x.k === k); if (!a) { a = { k, title: p.categoryTitle ? awardTitle(p.categoryTitle) : "Also loved", order: p.categoryTitle && Number.isFinite(p.categoryOrder) ? p.categoryOrder : 999, items: [] }; awards.push(a); } a.items.push(p); });
@@ -3345,8 +3441,8 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
   const typeOf = (k) => (AWARD_TYPES.find(([, , cats]) => cats.includes(k)) || ["other", "More picks"])[0];
   const groups = [...AWARD_TYPES.map(([key, label]) => [key, label]), ["other", "More picks"]].map(([key, label]) => ({ key, label, awards: awards.filter((a) => typeOf(a.k) === key) })).filter((g) => g.awards.length);
   // Short by default so nobody feels stuck scrolling: the first few picks, then "Show all". Picking a filter shows all of that type.
-  // ReferEasy: 3 picks, then the next few blurred underneath so people can see there's more.
-  const LIMIT = REFER_SITE ? 3 : 4, PEEK = REFER_SITE ? 3 : 0, open = all || type;
+  // 1 pick, then 1 blurred underneath so people can see there's more.
+  const LIMIT = 1, PEEK = 1, open = all || type;
   let budget = open ? Infinity : LIMIT + PEEK, idx = 0;
   const shown = groups.filter((g) => !type || g.key === type).map((g) => ({ ...g, awards: g.awards.map((a) => { const its = a.items.slice(0, Math.max(0, budget)).map((w) => ({ ...w, _blur: !open && idx++ >= LIMIT })); budget -= its.length; return { ...a, items: its, total: a.items.length }; }).filter((a) => a.items.length) })).filter((g) => g.awards.length);
   const hidden = all || type ? 0 : items.length - LIMIT;
@@ -3400,9 +3496,9 @@ function AwardsSection({ recs, username, isOwner, session, reload, onShare, midS
         </Fragment>)}
         {midSlot && shown.length < 2 && <div style={{ marginTop: 10 }}>{midSlot}</div>}
       </div>
-      {(hidden > 0 || (all && !type && items.length > LIMIT)) && <div style={{ position: "relative", textAlign: "center", marginTop: 18, ...(PEEK && hidden > 0 ? { marginTop: -150, paddingTop: 110, background: "linear-gradient(180deg, rgba(22,19,31,0), #16131F 55%)" } : {}) }}>
+      {(hidden > 0 || (forceMore && !type) || (all && !type && items.length > LIMIT)) && <div style={{ position: "relative", textAlign: "center", marginTop: 18, ...(PEEK && hidden > 0 ? { marginTop: -150, paddingTop: 110, background: "linear-gradient(180deg, rgba(22,19,31,0), #16131F 55%)" } : {}) }}>
         <button type="button" onClick={() => setAll(!all)} aria-expanded={all} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700, color: "#16131F", background: gold, border: "none", borderRadius: 999, padding: "11px 20px" }}>
-          {all ? "Show less" : `Show all ${items.length} recommendations`}</button>
+          {all ? "Show less" : (moreLabel || `Show all ${items.length} recommendations`)}</button>
       </div>}
     </section>
   );
@@ -3416,6 +3512,7 @@ const REFER_SITE = false;
 // Affiliate links aren't open yet: /affiliate just signs people up and records them as affiliates. true = the brand list with Copy-link buttons.
 const AFFILIATE_LINKS = false;
 const SITE_NAME = REFER_SITE ? "ReferEasy" : "Easy Recommend";
+const SITE_HOST = REFER_SITE ? "refereasy.co" : "easyrecommend.co";   // the domain shown on and used in every shareable link
 // The same ₹50 offer as a card inside the page (middle of the list and above the footer).
 function PromoCard({ onCreate, dark }) {
   if (!PROMO50) return null;
@@ -3706,7 +3803,7 @@ function ShopPage({ onHome, session }) {
   );
 }
 function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onOpenBusiness, onAddBrand, onRefresh, onCreator, onAuth }) {
-  const [data, setData] = useState(null); const [err, setErr] = useState(""); const [editing, setEditing] = useState(false); const [copied, setCopied] = useState(false); const [photoBusy, setPhotoBusy] = useState(false); const [allBrands, setAllBrands] = useState(false);
+  const [data, setData] = useState(null); const [err, setErr] = useState(""); const [editing, setEditing] = useState(false); const [copied, setCopied] = useState(false); const [photoBusy, setPhotoBusy] = useState(false); const [allBrands, setAllBrands] = useState(false); const [promo, setPromo] = useState(false);
   const [linkBiz, setLinkBiz] = useState(null); const [shareBiz, setShareBiz] = useState(null); const [joinBiz, setJoinBiz] = useState(null);
   const [shareProd, setShareProd] = useState(null);
   const [tab, setTab] = useState("list");   // list | search
@@ -3723,6 +3820,8 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
   if (err) return <div style={{ maxWidth: 560, margin: "0 auto", padding: "80px 22px", textAlign: "center" }}><p style={{ color: C.muted }}>Couldn't load @{handle}: {err}</p><button className="er-btn er-btn-primary" style={{ marginTop: 16 }} onClick={onBack}>Back home</button></div>;
   if (!data) return <div style={{ maxWidth: 560, margin: "0 auto", padding: "80px 22px", textAlign: "center", color: C.muted }}>Loading…</div>;
   const recs = data.recommendations || [];
+  // ReferEasy visitors: brands stay hidden behind the same "Show all" as the picks, so the page starts short.
+  const mergeBrands = !isOwner && recs.some((b) => (b.products || []).length);
   return (
     <div>
       {linkBiz && <LinkPopup business={linkBiz} onClose={() => setLinkBiz(null)} />}
@@ -3792,8 +3891,10 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
           <DiscoverLists exclude={[data.username, session && session.role === "creator" ? session.username : ""]} />
         </>}
         {tab === "list" && <>
-        <AwardsSection recs={recs} username={data.username} isOwner={isOwner} session={session} reload={load} onShare={shareBrand} midSlot={isOwner ? null : <PromoCard dark onCreate={onCreator} />} />
+        <AwardsSection recs={recs} username={data.username} isOwner={isOwner} session={session} reload={load} onShare={shareBrand} midSlot={isOwner ? null : <PromoCard dark onCreate={onCreator} />}
+          {...(mergeBrands ? { expanded: allBrands, onExpand: setAllBrands, moreLabel: `Show all picks and ${recs.length} brand${recs.length === 1 ? "" : "s"}` } : {})} />
         {!isOwner && !recs.some((b) => (b.products || []).length) && <div style={{ margin: "0 0 30px" }}><PromoCard onCreate={onCreator} /></div>}
+        {!(mergeBrands && !allBrands) && <>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
           <h2 style={{ margin: 0, fontSize: 12.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: C.inkSoft }}>Brands I back</h2>
           {isOwner && <button className="er-btn er-btn-primary er-btn-sm" onClick={onAddBrand}><Plus size={14} /> Add a brand</button>}
@@ -3834,7 +3935,7 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
                 </div>
               </div>; };
           const order = Object.keys(groups);
-          const BRAND_LIMIT = 3; let left = allBrands ? Infinity : BRAND_LIMIT;
+          const BRAND_LIMIT = 1; let left = allBrands ? Infinity : BRAND_LIMIT;
           const vis = Object.fromEntries(order.map((c) => { const v = groups[c].slice(0, Math.max(0, left)); left -= v.length; return [c, v]; }));
           return <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
             {order.filter((c) => vis[c].length).map((cat) => { const x = CATS[cat] || CATS.Beauty; return (
@@ -3848,12 +3949,15 @@ function InfluencerProfile({ handle, session, dataVersion, onBack, onBrowse, onO
                 <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,300px),1fr))" }}>{vis[cat].map(renderCard)}</div>
               </div>
             ); })}
-            {recs.length > BRAND_LIMIT && <div style={{ textAlign: "center", marginTop: -8 }}><button type="button" className="er-btn er-btn-light" aria-expanded={allBrands} onClick={() => setAllBrands(!allBrands)}>{allBrands ? "Show less" : `Show all ${recs.length} brands`}</button></div>}
+            {recs.length > BRAND_LIMIT && !mergeBrands && <div style={{ textAlign: "center", marginTop: -8 }}><button type="button" className="er-btn er-btn-light" aria-expanded={allBrands} onClick={() => setAllBrands(!allBrands)}>{allBrands ? "Show less" : `Show all ${recs.length} brands`}</button></div>}
           </div>;
         })()}
+        </>}
         <div style={{ marginTop: 28, background: C.ink, borderRadius: 18, padding: "26px 24px", textAlign: "center" }}>
           <p className="er-serif" style={{ margin: 0, color: C.paper, fontSize: 19, fontWeight: 500 }}>Earn by sharing your favorite brand recommendations</p>
           <button className="er-btn er-btn-sm" style={{ marginTop: 14, background: C.paper, color: C.ink }} onClick={onBrowse}>Browse all brands <Arrow size={15} /></button></div>
+        <div style={{ marginTop: 16, textAlign: "center" }}><button type="button" className="er-btn er-btn-light" onClick={() => setPromo(true)}>Promote {SITE_NAME}</button></div>
+        {promo && <PromotePopup username={data.username} onClose={() => setPromo(false)} />}
         </>}
       </div>
       {<section style={{ background: C.panel, borderTop: `1px solid ${C.line}`, marginTop: 40 }}>
@@ -4047,7 +4151,7 @@ function BioMock() {
           NYC food, events &amp; culture 🗽<br />Brands we actually use 👇
           <div style={{ marginTop: 8, background: C.accentSoft, border: `1.5px solid ${C.accent}`, borderRadius: 10, padding: "6px 9px 7px" }}>
             <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", color: C.accentD }}>Link in bio</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2 }}><span style={{ fontSize: 12 }}>🔗</span><span style={{ fontWeight: 700, fontSize: 12, color: "#00376B", wordBreak: "break-all" }}>easyrecommend.co/@nycdesihangouts</span></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2 }}><span style={{ fontSize: 12 }}>🔗</span><span style={{ fontWeight: 700, fontSize: 12, color: "#00376B", wordBreak: "break-all" }}>{SITE_HOST}/@nycdesihangouts</span></div>
           </div>
         </div>
         <div style={{ display: "flex", gap: 6, padding: "12px 16px" }}>
@@ -4267,7 +4371,7 @@ function WayVisual({ k }) {
     <div style={{ maxWidth: 400, margin: "0 auto", width: "100%", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: 16, boxShadow: "0 12px 30px rgba(28,26,23,.10)", display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: C.muted }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#3BB273" }} /> AI agent</div>
       {bub(true, "What's a good project tool for a 5-person team?")}
-      {bub(false, <>I'd go with <b>Notion</b>. Docs and tasks in one place, with a free plan for small teams.<div style={{ marginTop: 7, fontSize: 12.5, fontWeight: 600, color: C.accentD, wordBreak: "break-all" }}>easyrecommend.co/r/agent/notion →</div></>)}
+      {bub(false, <>I'd go with <b>Notion</b>. Docs and tasks in one place, with a free plan for small teams.<div style={{ marginTop: 7, fontSize: 12.5, fontWeight: 600, color: C.accentD, wordBreak: "break-all" }}>{SITE_HOST}/r/agent/notion →</div></>)}
       <div style={{ alignSelf: "center", marginTop: 2, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: C.accentD, background: C.accentSoft, borderRadius: 999, padding: "5px 12px" }}><Check size={13} /> Sale tracked · agent earns commission</div>
     </div>); }
   if (k === "aff") return (
@@ -4296,7 +4400,7 @@ function WayVisual({ k }) {
     <div style={{ maxWidth: 380, margin: "0 auto", width: "100%", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: 18, boxShadow: "0 12px 30px rgba(28,26,23,.10)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ width: 40, height: 40, borderRadius: "50%", background: C.accentSoft, color: C.accentD, display: "grid", placeItems: "center", fontWeight: 700 }}>S</span>
-        <div><div style={{ fontWeight: 700, fontSize: 15, color: C.ink }}>@siya</div><div style={{ fontSize: 12, color: C.muted }}>easyrecommend.co/@siya</div></div>
+        <div><div style={{ fontWeight: 700, fontSize: 15, color: C.ink }}>@siya</div><div style={{ fontSize: 12, color: C.muted }}>{SITE_HOST}/@siya</div></div>
       </div>
       <div style={{ marginTop: 14, fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: C.muted }}>Brands I back</div>
       <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -4403,8 +4507,12 @@ function QuickJoin({ brand, onClose, onDone, general, gate, affiliate }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const isEmail = id.includes("@"); const digits = id.replace(/\D/g, "");
   const isPhone = !isEmail && /^[+\d\s().-]+$/.test(id) && digits.length >= 7;
-  const ok = mode === "signup" ? slugify(username) && (gate ? isPhone : isEmail ? emailOk(id) : isPhone) && pass.length >= 6 && (!affiliate || (photo && followers.trim() !== "")) : id.trim() && pass;
+  const [photoNudge, setPhotoNudge] = useState(false);
+  const needPhoto = mode === "signup" && !!affiliate && !photo;
+  const okBase = mode === "signup" ? slugify(username) && (gate ? isPhone : isEmail ? emailOk(id) : isPhone) && pass.length >= 6 && (!affiliate || followers.trim() !== "") : id.trim() && pass;
+  const ok = okBase && !needPhoto;
   const submit = async () => {
+    if (needPhoto && okBase) { setPhotoNudge(true); setErr("Add a profile photo to finish signing up. Any photo of you works."); return; }
     if (!ok || busy) return;
     setBusy(true); setErr("");
     try {
@@ -4424,17 +4532,17 @@ function QuickJoin({ brand, onClose, onDone, general, gate, affiliate }) {
         <p style={{ margin: 0, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{affiliate ? "Free, and open to everyone. Earn a commission from 8,000+ brands like Nike and Adidas on every successful sale." : gate ? "You've used your 2 free searches. A free account gives you unlimited searches and saves your circle on every device." : "A free account gives you your own link, so we can track sales from your shares and pay you the commission."}</p>
         <div className="er-ways-tabs" style={{ display: "flex", marginTop: 16, width: "100%" }}>{tab("signup", "New here")}{tab("login", "I have an account")}</div>
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-          {mode === "signup" && <PhotoPick name={slugify(username)} photo={photo} onPhoto={setPhoto} required={!!affiliate} />}
+          {mode === "signup" && <PhotoPick name={slugify(username)} photo={photo} onPhoto={(x) => { setPhoto(x); setPhotoNudge(false); setErr(""); }} required={!!affiliate} nudge={photoNudge} />}
           {mode === "signup" && affiliate && <Field label="How many followers do you have?"><input className="er-input" inputMode="numeric" placeholder="e.g. 12000 (your biggest account)" value={followers} onChange={(e) => setFollowers(e.target.value.replace(/[^0-9,]/g, ""))} /></Field>}
           {mode === "signup" && <Field label="Username">
             <div style={{ display: "flex", alignItems: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 11, padding: "12px 14px" }}>
-              <span style={{ fontSize: 14.5, color: C.muted }}>easyrecommend.co/@</span>
+              <span style={{ fontSize: 14.5, color: C.muted }}>{SITE_HOST}/@</span>
               <input autoFocus style={{ flex: 1, minWidth: 0, width: "100%", border: "none", outline: "none", background: "none", fontSize: 14.5, fontFamily: "inherit", color: C.ink }} placeholder="yourname" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} onKeyDown={enter} />
             </div></Field>}
           <Field label={mode === "signup" ? (gate ? "Phone number" : "Email or phone number") : "Email, phone or username"}><input className="er-input" type={mode === "signup" && gate ? "tel" : "text"} autoFocus={mode === "login"} placeholder={mode === "signup" ? (gate ? "+91 98765 43210" : "you@email.com or +1 555 123 4567") : "you@email.com or phone"} value={id} onChange={(e) => setId(e.target.value)} onKeyDown={enter} /></Field>
           <Field label="Password" hint={mode === "signup" ? "At least 6 characters." : null}><input className="er-input" type="password" placeholder={mode === "signup" ? "Create a password" : "Your password"} value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={enter} /></Field>
           <ErrBox msg={err} />
-          <button className="er-btn er-btn-primary er-btn-block" disabled={!ok || busy} onClick={submit}>{busy ? "One sec…" : mode === "signup" ? <>Create account &amp; get my link <Arrow size={16} /></> : <>Log in <Arrow size={16} /></>}</button>
+          <button className="er-btn er-btn-primary er-btn-block" disabled={!okBase || busy} onClick={submit}>{busy ? "One sec…" : mode === "signup" ? <>Create account &amp; get my link <Arrow size={16} /></> : <>Log in <Arrow size={16} /></>}</button>
           <p style={{ margin: 0, fontSize: 12, color: C.muted, textAlign: "center" }}>Free forever. You'll add payout details later, from your profile.</p>
         </div>
       </div>
@@ -4492,12 +4600,12 @@ function ListHowTo({ title, sub, cta } = {}) {
         {brands.slice(0, 3).map((n, k) => <div key={n} className="er-pop" style={{ animationDelay: `${0.2 + k * 0.3}s`, display: "flex", alignItems: "center", gap: 7, border: `1px solid ${C.line}`, borderRadius: 9, padding: 5 }}>
           <BrandArt b={{ name: n, photos: [] }} mini style={{ width: 26, height: 26, borderRadius: 6, flexShrink: 0 }} /><span style={{ flex: 1, fontSize: 10.5, fontWeight: 700 }}>{n}</span><span style={{ fontSize: 8.5, fontWeight: 800, color: "#fff", background: C.ink, borderRadius: 5, padding: "3px 6px" }}>Shop</span></div>)}
       </div>
-      <div style={{ marginTop: 9, fontSize: 9.5, fontWeight: 700, color: C.accentD, textAlign: "center" }}>easyrecommend.co/@you</div>
+      <div style={{ marginTop: 9, fontSize: 9.5, fontWeight: 700, color: C.accentD, textAlign: "center" }}>{SITE_HOST}/@you</div>
     </div>,
     <div key="2" style={{ position: "absolute", inset: 0, background: "#fff", padding: "28px 12px 12px", fontFamily: "-apple-system, system-ui, sans-serif" }}>
       <div style={{ textAlign: "center", fontSize: 11, fontWeight: 800 }}>you</div>
       <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 9 }}><span style={{ width: 44, height: 44, borderRadius: "50%", padding: 2, background: "linear-gradient(45deg,#FEDA75,#FA7E1E,#D62976,#962FBF)" }}><span style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%", border: "2px solid #fff", background: "linear-gradient(135deg,#C9847A,#7E9C74)" }} /></span><div style={{ fontSize: 10, fontWeight: 700 }}>Your Name</div></div>
-      <div style={{ marginTop: 8, fontSize: 9.5, lineHeight: 1.45 }}>Things I actually use 👇<div style={{ marginTop: 4, background: C.accentSoft, border: `1.5px solid ${C.accent}`, borderRadius: 7, padding: "4px 6px", fontWeight: 800, color: "#00376B", overflow: "hidden", whiteSpace: "nowrap" }}>🔗 <span className="er-type">easyrecommend.co/@you</span></div></div>
+      <div style={{ marginTop: 8, fontSize: 9.5, lineHeight: 1.45 }}>Things I actually use 👇<div style={{ marginTop: 4, background: C.accentSoft, border: `1.5px solid ${C.accent}`, borderRadius: 7, padding: "4px 6px", fontWeight: 800, color: "#00376B", overflow: "hidden", whiteSpace: "nowrap" }}>🔗 <span className="er-type">{SITE_HOST}/@you</span></div></div>
       <div style={{ marginTop: 8, display: "flex", gap: 4 }}>{["Edit profile", "Share profile"].map((t) => <span key={t} style={{ flex: 1, textAlign: "center", fontSize: 9, fontWeight: 700, padding: "5px 0", borderRadius: 6, background: "#EFEFEF" }}>{t}</span>)}</div>
       <div style={{ marginTop: 8, display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 2 }}>{["#E8D9C7", "#C9D6C3", "#D9C6D6", "#C7D3E0", "#E5CFC0", "#D3D9C4"].map((c) => <span key={c} style={{ aspectRatio: "1/1", background: c }} />)}</div>
     </div>,
@@ -4522,7 +4630,7 @@ function ExploreHowTo({ heading, onCreator }) {
       <ThreeWaysSlide bare heading={heading} onCreator={onCreator || go("/list")} onShare={go("/share")} onAffiliate={go("/affiliate")} onListPage={go("/list")} />
       <a href="/" style={{ display: "block", textDecoration: "none", margin: "22px auto 0", maxWidth: 560, textAlign: "center", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 16, padding: "16px 18px" }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: C.ink }}>Earn by sharing brands you like</div>
-        <div style={{ marginTop: 3, fontSize: 14, fontWeight: 700, color: C.accentD }}>www.easyrecommend.co →</div>
+        <div style={{ marginTop: 3, fontSize: 14, fontWeight: 700, color: C.accentD }}>www.{SITE_HOST} →</div>
       </a>
       <div style={{ margin: "14px auto 0", maxWidth: 560, background: C.ink, color: C.paper, borderRadius: 16, padding: "20px 18px", textAlign: "center" }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "rgba(253,252,250,.6)" }}>Are you a brand?</div>
@@ -4554,7 +4662,7 @@ function AffiliateHowTo({ title, sub, cta } = {}) {
   const [f, setF] = useState(0);
   const frames = ["Copy your affiliate link", "Make your post, reel or video", "Paste the link in your caption or description", "Viewers buy, you earn"];
   useEffect(() => { const t = setTimeout(() => setF((x) => (x + 1) % frames.length), 2600); return () => clearTimeout(t); }, [f]);
-  const link = "easyrecommend.co/r/you/notion";
+  const link = SITE_HOST + "/r/you/notion";
   const tap = (style) => <span className="er-tap" style={{ position: "absolute", width: 32, height: 32, borderRadius: "50%", background: "rgba(255,255,255,.55)", border: "2px solid #fff", boxShadow: "0 0 0 6px rgba(15,107,79,.18)", ...style }} />;
   const screens = [
     <div key="0" style={{ position: "absolute", inset: 0, background: "#fff", padding: "34px 14px 14px" }}>
@@ -4683,29 +4791,45 @@ function ProductPhoto({ p }) {
   return <div style={{ width: "100%", aspectRatio: "4 / 3", background: "#fff", borderBottom: `1px solid ${C.line}` }}><img src={p.image} alt={p.name} loading="lazy" onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "contain" }} /></div>;
 }
 // Profile photo picker used where a photo is required to get paid.
-function PhotoPick({ name, photo, onPhoto, required = true }) {
-  const pick = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { onPhoto(await fileToDataURL(f, 400, 0.85)); } catch (x) { toast("Couldn't read that photo. Try another."); } };
-  return <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", textAlign: "left", border: `1.5px dashed ${photo ? C.accent : C.line}`, background: photo ? C.accentSoft : "#fff", borderRadius: 14, padding: "10px 12px" }}>
-    <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}><Avatar name={name || "?"} image={photo} size={52} />
-      <span style={{ position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: "50%", background: C.ink, color: "#fff", display: "grid", placeItems: "center", boxShadow: "0 0 0 2px #fff" }}><CameraIcon size={12} /></span></span>
-    <span><span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.ink }}>{photo ? "✓ Photo added · tap to change" : "Upload your profile photo"}</span>
-      <span style={{ display: "block", fontSize: 12, color: C.muted }}>{required ? "Needed before you can get paid. Use a clear photo of you." : "Optional. Shows on your list and next to your picks."}</span></span>
-    <input type="file" accept="image/*" style={{ display: "none" }} onChange={pick} aria-label="Profile photo" />
-  </label>;
+function PhotoPick({ name, photo, onPhoto, required = true, nudge = false }) {
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const pick = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+    setBusy(true); setErr("");
+    try { onPhoto(await anyPhotoToDataURL(f, 400, 0.85)); }
+    catch (x) { setErr(/not a photo/.test(x.message) ? "That's a video. Pick a photo instead." : "We couldn't open that file. Take a screenshot of the photo and upload the screenshot, or pick another photo."); }
+    finally { setBusy(false); }
+  };
+  const warn = required && !photo, loud = warn && (nudge || err);
+  return <div style={{ display: "flex", flexDirection: "column", gap: 8, textAlign: "left" }}>
+    {warn && <div role={loud ? "alert" : undefined} style={{ display: "flex", gap: 10, alignItems: "flex-start", background: loud ? "#FCE6E2" : "#FFF1E6", border: `1.5px solid ${loud ? "#E5735A" : "#FFC9A6"}`, borderRadius: 12, padding: "10px 12px" }}>
+      <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: "50%", background: loud ? "#B42318" : "#B23D12", color: "#fff", display: "grid", placeItems: "center", flexShrink: 0 }}><CameraIcon size={14} /></span>
+      <span style={{ fontSize: 13, lineHeight: 1.45, color: "#3D2A20" }}><b style={{ display: "block", fontSize: 14, color: loud ? "#9B1C12" : "#8A3210" }}>A profile photo is required</b>You need it to sign up and get paid, because brands check who's promoting them. <b>Any photo of you works</b>: a selfie, one from your gallery, or an Instagram profile picture. JPG, PNG, HEIC (iPhone), WebP, any size.</span>
+    </div>}
+    <label style={{ display: "flex", alignItems: "center", gap: 12, cursor: busy ? "wait" : "pointer", border: `1.5px dashed ${photo ? C.accent : loud ? "#E5735A" : C.line}`, background: photo ? C.accentSoft : "#fff", borderRadius: 14, padding: "10px 12px" }}>
+      <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}><Avatar name={name || "?"} image={photo} size={52} />
+        <span style={{ position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: "50%", background: C.ink, color: "#fff", display: "grid", placeItems: "center", boxShadow: "0 0 0 2px #fff" }}><CameraIcon size={12} /></span></span>
+      <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.ink }}>{busy ? "Adding your photo…" : photo ? "✓ Photo added · tap to change" : "Tap to upload your photo"}</span>
+        <span style={{ display: "block", fontSize: 12, color: C.muted }}>{photo ? "Looks good. You can change it any time." : required ? "From your camera or gallery" : "Optional. Shows on your list and next to your picks."}</span></span>
+      {!photo && !busy && <span style={{ flexShrink: 0, fontSize: 13, fontWeight: 700, color: "#fff", background: C.ink, borderRadius: 999, padding: "8px 12px" }}>Choose</span>}
+      <input type="file" accept="image/*,.heic,.heif,.webp,.avif" style={{ display: "none" }} onChange={pick} disabled={busy} aria-label="Profile photo" />
+    </label>
+    {err && <div role="alert" style={{ fontSize: 12.5, color: "#9B1C12", fontWeight: 600 }}>{err}</div>}
+  </div>;
 }
 // For now: sign up as an affiliate (recorded), with what's on offer. The brand list with links is AffiliateLinksPage.
 const AFFILIATE_BRANDS = ["Nike", "Adidas", "Sephora", "Lululemon", "Spotify", "Airbnb", "Glossier", "Canva", "Notion", "Peloton"];
 function AffiliatePage(props) { return AFFILIATE_LINKS ? <AffiliateLinksPage {...props} /> : <AffiliateSignupPage {...props} />; }
 function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
   const isCreator = session && session.role === "creator";
-  const [open, setOpen] = useState(false); const [me, setMe] = useState(null); const [photo, setPhoto] = useState(""); const [fol, setFol] = useState(""); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false); const [me, setMe] = useState(null); const [photo, setPhoto] = useState(""); const [fol, setFol] = useState(""); const [busy, setBusy] = useState(false); const [nudge, setNudge] = useState(false);
   const load = () => api("/affiliate/me", { method: "POST", body: { token: session.token } }).then(setMe).catch(() => setMe({ affiliate: false, followers: null, image: false, links: [] }));
   useEffect(() => { if (isCreator) load(); else setMe(null); }, [isCreator && session.token]);
   if (isCreator && me && me.affiliate) return <AffiliateDashboard session={session} me={me} setMe={setMe} onHome={onHome} onLegal={onLegal} />;
   const needPhoto = isCreator && me && !me.image, needFol = isCreator && me && me.followers == null;
   const join = async () => {
     if (!isCreator) { setOpen(true); return; }
-    if (needPhoto && !photo) { toast("Upload your profile photo first"); return; }
+    if (needPhoto && !photo) { setNudge(true); toast("Add a profile photo first. Any photo of you works."); return; }
     if (needFol && !fol.trim()) { toast("Add your follower count"); return; }
     setBusy(true);
     try {
@@ -4737,7 +4861,7 @@ function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
         </div>
         <div style={{ marginTop: 26 }}>
           {(needPhoto || needFol) && <div style={{ maxWidth: 380, margin: "0 auto 14px", display: "flex", flexDirection: "column", gap: 12, textAlign: "left" }}>
-            {needPhoto && <PhotoPick name={session.username} photo={photo} onPhoto={setPhoto} />}
+            {needPhoto && <PhotoPick name={session.username} photo={photo} nudge={nudge} onPhoto={(x) => { setPhoto(x); setNudge(false); }} />}
             {needFol && <Field label="How many followers do you have?"><input className="er-input" inputMode="numeric" placeholder="e.g. 12000 (your biggest account)" value={fol} onChange={(e) => setFol(e.target.value.replace(/[^0-9,]/g, ""))} /></Field>}
           </div>}
           <button type="button" className="er-btn er-btn-primary" style={{ fontSize: 16, padding: "14px 26px" }} onClick={join} disabled={busy || (isCreator && !me)}>{busy ? "Saving…" : isCreator ? "Join the affiliate program" : "Sign up free"} <Arrow size={16} /></button>
@@ -4905,7 +5029,7 @@ function AffiliateLinksPage({ session, onHome, onLogin, onLegal, onAuth }) {
                   {isCreator && ei && ei.sub && <div style={{ fontSize: 12, color: C.accentD, marginTop: 1 }}>{ei.sub}</div>}
                 </div>
                 <button type="button" onClick={() => getLink(b)} disabled={busy === b.id} style={{ marginTop: "auto", width: "100%", display: "flex", alignItems: "center", gap: 8, background: url ? C.accentSoft : C.panel, border: `1.5px solid ${url ? C.accent : C.line}`, borderRadius: 12, padding: "9px 10px 9px 12px", cursor: "pointer", fontFamily: "inherit" }}>
-                  <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 12.5, fontWeight: 600, color: url ? C.ink : C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{url ? url.replace(/^https?:\/\/(www\.)?/i, "") : `easyrecommend.co/r/${isCreator ? session.username : "you"}/${slugify(b.name)}`}</span>
+                  <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 12.5, fontWeight: 600, color: url ? C.ink : C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{url ? url.replace(/^https?:\/\/(www\.)?/i, "") : `${SITE_HOST}/r/${isCreator ? session.username : "you"}/${slugify(b.name)}`}</span>
                   <span style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, background: C.ink, color: "#fff", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, fontWeight: 800 }}><Copy size={13} /> {busy === b.id ? "…" : url ? "Copy" : "Get link"}</span>
                 </button>
               </div>
@@ -4922,7 +5046,7 @@ function ShareHowTo({ title, sub, cta } = {}) {
   const frames = ["Tap Copy link", "Open Instagram, add your story", "Tap the sticker icon, pick LINK", "Paste your link, tap Done", "Tap Aa and add a few words", "Friends tap it and shop"];
   useEffect(() => { const t = setTimeout(() => setF((x) => (x + 1) % frames.length), 2600); return () => clearTimeout(t); }, [f]);
   const igGrad = "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)";
-  const link = "easyrecommend.co/r/you/notion";
+  const link = SITE_HOST + "/r/you/notion";
   const tap = (style) => <span className="er-tap" style={{ position: "absolute", width: 34, height: 34, borderRadius: "50%", background: "rgba(255,255,255,.55)", border: "2px solid #fff", boxShadow: "0 0 0 6px rgba(255,255,255,.25)", ...style }} />;
   const story = (children) => <div style={{ position: "absolute", inset: 0, background: "linear-gradient(160deg,#FF8A65,#FF385C)" }}>
     <div style={{ position: "absolute", left: 18, right: 18, top: "26%", borderRadius: 14, overflow: "hidden", boxShadow: "0 8px 20px rgba(0,0,0,.2)" }}><BrandArt b={{ name: "Notion", photos: [] }} style={{ width: "100%", aspectRatio: "16/10" }} /></div>
@@ -5175,6 +5299,106 @@ function agentEarnParts(b) {
   if (e.pct > 0) out.push({ big: `${e.pct}%`, small: "of every sale" });
   return out;
 }
+/* /influencerlist: a free written guide for influencers on turning visitors into sales, plus 10 templates
+   that unlock for 50¢ with Small Bites. The templates only come from the server after a checked payment. */
+const SB_BUTTON_JS = "https://learntok-backend-2026-24c204fe508e.herokuapp.com/builderhq/bites/button.js";
+function loadSmallBites() {
+  if (window.SmallBites) return Promise.resolve(window.SmallBites);
+  if (!window.__sbLoading) window.__sbLoading = new Promise((res) => { const sc = document.createElement("script"); sc.src = SB_BUTTON_JS; sc.async = true; sc.onload = () => res(window.SmallBites || null); sc.onerror = () => { window.__sbLoading = null; res(null); }; document.head.appendChild(sc); });
+  return window.__sbLoading;
+}
+const IL_GUIDE = [
+  ["Only share what you actually use", "Followers can tell. One product you love sells more than ten you were sent. Say how long you've used it."],
+  ["Show it working, not just the box", "Use it on camera: on your skin, in your kitchen, on your desk. Real use answers \"does it work?\" faster than any caption."],
+  ["Answer the one doubt that stops people", "It's usually price, size/fit, \"will it work for me?\" or \"is this brand legit?\". Name it and answer it in the first few seconds."],
+  ["Say who it's for, and who it's not for", "\"Great if you have oily skin, skip it if you're very dry.\" Honesty about the downside makes people trust the upside."],
+  ["Put the link where people already look", "Link sticker on stories, the first line of the caption, pinned comment, and your recommendation list in bio. One clear link, not five."],
+  ["Give a real reason to buy now", "A discount code, a launch price or a restock, but only when it's true. Fake urgency costs you trust for every later post."],
+  ["Reply fast to \"link?\"", "Most buying decisions happen in the DMs. Reply within an hour with the link, your code and one line on why you picked it."],
+  ["Post results, not just recommendations", "Follow up a week later: \"Still using it? Here's what changed.\" Repost what followers send you after they bought."],
+  ["Keep all your picks on one list", "Your Easy Recommend list gives followers one page to browse. They often buy something different from the post that brought them."],
+  ["Track what sells and do more of it", "Check which posts and products earn commission. Repeat the format that works, with a different product."],
+];
+function InfluencerGuidePage({ onHome }) {
+  const buyer = viewerId();
+  const [data, setData] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const load = () => api("/influencerlist/templates?buyer=" + encodeURIComponent(buyer)).then(setData).catch(() => setData({ unlocked: false, titles: [] }));
+  const confirm = async (chargeId) => { const r = await api("/smallbites/confirm", { method: "POST", body: { chargeId, buyer } }); if (r && r.unlocked) { await load(); return true; } return false; };
+  useEffect(() => {
+    loadSmallBites();
+    const q = new URLSearchParams(window.location.search); const ch = q.get("sb_charge");
+    if (ch) {   // came back from a redirect (popups were blocked)
+      window.history.replaceState({}, "", window.location.pathname);
+      setBusy(true); confirm(ch).then((ok) => { if (!ok) setErr(q.get("status") === "paid" ? "We're still confirming your payment. Refresh in a moment." : "The payment wasn't completed."); }).catch((e) => setErr(e.message)).finally(() => setBusy(false));
+    }
+    load();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pay = async () => {
+    setErr(""); setBusy(true);
+    try {
+      const c = await api("/smallbites/checkout", { method: "POST", body: { itemId: "influencer-templates", buyer } });
+      if (c.alreadyUnlocked) { await load(); return; }
+      const SB = await loadSmallBites();
+      if (!SB) { window.location.href = c.payUrl; return; }
+      const r = await SB.pay(c.payUrl);
+      if (r && r.status === "paid") { if (!(await confirm(r.chargeId || c.chargeId))) setErr("We're still confirming your payment. Refresh in a moment."); }
+      else setErr("The payment wasn't completed.");
+    } catch (e) { setErr(e.message || "Something went wrong."); }
+    finally { setBusy(false); }
+  };
+  const unlocked = data && data.unlocked;
+  const titles = (data && (data.titles || (data.templates || []).map((t) => t.title))) || [];
+  const h2 = { margin: "0 0 6px", fontFamily: SERIF, fontSize: "clamp(24px,4vw,32px)", fontWeight: 500, lineHeight: 1.15, color: C.ink };
+  return (
+    <div style={{ minHeight: "100vh", background: C.paper }}>
+      <PageHeader onHome={onHome} right={null} />
+      <div style={{ background: "radial-gradient(70% 70% at 50% 0%, #FFE3D1 0%, #FFF4EC 45%, #FFFFFF 78%)" }}>
+        <section style={{ maxWidth: 760, margin: "0 auto", padding: "40px 22px 18px", textAlign: "center" }}>
+          <div style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "#B23D12" }}>For influencers</div>
+          <h1 style={{ margin: "10px 0 12px", fontFamily: SERIF, fontSize: "clamp(32px,6vw,50px)", fontWeight: 500, lineHeight: 1.08, color: C.ink }}>How to turn more of your visitors into sales</h1>
+          <p style={{ margin: 0, fontSize: 16.5, lineHeight: 1.6, color: C.inkSoft }}>Ten habits of creators whose followers actually buy, plus the 10 post templates they use most.</p>
+        </section>
+      </div>
+      <section style={{ maxWidth: 760, margin: "0 auto", padding: "18px 22px 10px" }}>
+        <h2 style={h2}>The guide</h2>
+        <ol style={{ listStyle: "none", margin: "14px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+          {IL_GUIDE.map(([t, d], i) => <li key={i} style={{ display: "flex", gap: 14, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 16, padding: "16px 18px" }}>
+            <span style={{ width: 30, height: 30, borderRadius: "50%", background: C.ink, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 14, flexShrink: 0 }}>{i + 1}</span>
+            <div><div style={{ fontSize: 16.5, fontWeight: 700, color: C.ink }}>{t}</div><p style={{ margin: "4px 0 0", fontSize: 14.5, lineHeight: 1.6, color: C.muted }}>{d}</p></div></li>)}
+        </ol>
+      </section>
+      <section style={{ maxWidth: 760, margin: "0 auto", padding: "30px 22px 60px" }}>
+        <h2 style={h2}>The 10 most common templates</h2>
+        <p style={{ margin: "0 0 16px", fontSize: 14.5, color: C.muted }}>Copy, fill in the [brackets], post.</p>
+        {unlocked ? <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {data.templates.map((t, i) => <article key={i} style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 16, padding: "16px 18px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><b style={{ fontSize: 16.5, color: C.ink }}>{i + 1}. {t.title}</b><span style={{ fontSize: 12.5, fontWeight: 700, color: C.accentD, background: C.accentSoft, borderRadius: 999, padding: "3px 10px" }}>{t.format}</span></div>
+            <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, color: C.ink }}>Hook: “{t.hook}”</div>
+            <p style={{ margin: "6px 0 0", fontSize: 14.5, lineHeight: 1.6, color: C.inkSoft, whiteSpace: "pre-line" }}>{t.body}</p>
+            <div style={{ marginTop: 8, fontSize: 14, color: C.muted }}><b style={{ color: C.ink }}>Call to action:</b> {t.cta}</div>
+          </article>)}
+        </div> : <div style={{ position: "relative" }}>
+          <div aria-hidden="true" style={{ display: "flex", flexDirection: "column", gap: 12, filter: "blur(5px)", userSelect: "none", pointerEvents: "none" }}>
+            {(titles.length ? titles : Array.from({ length: 10 }, () => "")).map((t, i) => <div key={i} style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 16, padding: "16px 18px" }}>
+              <b style={{ fontSize: 16.5, color: C.ink }}>{i + 1}. {t}</b>
+              <div style={{ marginTop: 10, height: 12, width: "85%", borderRadius: 6, background: "#ECE6DC" }} /><div style={{ marginTop: 8, height: 12, width: "65%", borderRadius: 6, background: "#ECE6DC" }} /><div style={{ marginTop: 8, height: 12, width: "40%", borderRadius: 6, background: "#ECE6DC" }} />
+            </div>)}
+          </div>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 70, display: "flex", justifyContent: "center", padding: "0 12px" }}>
+            <div style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 20, boxShadow: "0 30px 60px -24px rgba(60,30,10,.35)", padding: "22px 24px", maxWidth: 420, width: "100%", textAlign: "center" }}>
+              <div style={{ fontFamily: SERIF, fontSize: 22, color: C.ink }}>Unlock all 10 templates</div>
+              <p style={{ margin: "6px 0 14px", fontSize: 14, color: C.muted }}>Hooks, scripts and calls to action you can copy today.</p>
+              <button type="button" className="er-btn er-btn-primary er-btn-block" onClick={pay} disabled={busy || !data}>{busy ? "Opening payment…" : "🍪 Pay 50¢ with Small Bites"}</button>
+              <div style={{ marginTop: 8, fontSize: 12.5, color: C.muted }}>Pay in one tap. No subscription.</div>
+              {err && <div role="alert" style={{ marginTop: 10, fontSize: 13, color: "#9B1C12", fontWeight: 600 }}>{err}</div>}
+            </div>
+          </div>
+        </div>}
+      </section>
+    </div>
+  );
+}
+
 function AgentReadyPage({ session, onHome, onList }) {
   const [all, setAll] = useState(() => cachedBusinesses());
   useEffect(() => { fetchBusinesses().then(setAll).catch(() => setAll((x) => x || [])); }, []);
@@ -5896,9 +6120,10 @@ function AgentBuildersBody() {
   </>;
 }
 
-const HOME_TABS = [["ai", "Get recommended by AI agents", ""], ["creators", "Get recommended by influencers", "brands-influencers"], ["inf", "Join as an influencer", "influencers"], ["agents", "AI agents", "agents"]];
-// Influencer tabs are hidden from the tab bar (they confused brand visitors). Their pages still open from a direct ?for= link.
-const HOME_TABS_SHOWN = ["ai", "agents"];
+// Influencer tabs first (the first one opens by default), then the two AI-agent tabs. Old ?for=brands-influencers links still open tab 1.
+const HOME_TABS = [["creators", "Get recommended by influencers", ""], ["inf", "Join as an influencer", "influencers"], ["ai", "Get recommended by AI agents", "ai-agents"], ["agents", "AI agents", "agents"]];
+// All four homepage tabs are shown (the two influencer tabs were hidden for a while, now back).
+const HOME_TABS_SHOWN = ["creators", "inf", "ai", "agents"];
 const HOME_VIDEO = "/easyrecommend-explainer.mp4", HOME_VIDEO_POSTER = "/easyrecommend-explainer.jpg";
 function HomeVideo() {
   const ref = useRef(null);
@@ -5916,7 +6141,7 @@ function HomeVideo() {
   );
 }
 function HomeTabs({ onList, onCreator }) {
-  const initial = (() => { try { const f = new URLSearchParams(window.location.search).get("for") || ""; return (HOME_TABS.find((t) => t[2] && t[2] === f) || HOME_TABS[0])[0]; } catch (e) { return "ai"; } })();
+  const initial = (() => { try { const f = new URLSearchParams(window.location.search).get("for") || ""; return (HOME_TABS.find((t) => t[2] && t[2] === f) || HOME_TABS[0])[0]; } catch (e) { return "creators"; } })();
   const [tab, setTab] = useState(initial); const [site, setSite] = useState("");
   const pick = (t) => { setTab(t); try { const u = new URL(window.location.href); const f = (HOME_TABS.find((x) => x[0] === t) || [])[2]; if (f) u.searchParams.set("for", f); else u.searchParams.delete("for"); window.history.replaceState({}, "", u.pathname + u.search); } catch (e) {} };
   const listBrand = (e) => { if (e) e.preventDefault(); try { if (site.trim()) sessionStorage.setItem("er_prefill_site", site.trim()); } catch (x) {} onList(); };
@@ -5928,11 +6153,11 @@ function HomeTabs({ onList, onCreator }) {
       p: "Let agents like Muse and Grokbot find your site, and pay them on successful sales, signups or leads.",
       ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"], trust: "250+" },
     creators: { badge: "For brands · creators recommend you", h1: <>Get recommended by <span style={{ color: H.orange }}>influencers.</span></>,
-      p: "Creators add your products to their wishlists and share them on Instagram, YouTube and WhatsApp. Their followers trust them, so they buy. You pay only per signup and per sale, and we check every one for fraud first.",
-      ticks: ["Free to list", "Pay per signup or sale", "Every result reviewed for fraud"] },
+      p: "Creators add your products to their recommendation list and share it on Instagram, YouTube and WhatsApp. Their followers trust them, so they buy. You pay commission only on sales, and we check every one for fraud first.",
+      ticks: ["Free to list", "Pay commission only on sales", "Every sale reviewed for fraud"], both: true },
     inf: { badge: "Free for creators of any size", h1: <>Share what you love. <span style={{ color: H.orange }}>Get paid.</span></>,
-      p: "Create content, make a wishlist of products you actually use and share one link with your audience. You earn for every signup and sale it brings, each one checked for fraud so brands trust it and you get paid on time.",
-      ticks: ["Free, no follower minimum", "Paid per signup and sale", "Every result reviewed for fraud"] },
+      p: "Make a recommendation list of products you actually use, share one link in your content, and earn commission on every sale it brings. Each sale is checked for fraud, so brands trust it and you get paid on time.",
+      ticks: ["Free, no follower minimum", "Earn commission on every sale", "One recommendation list to share"], both: true },
     agents: { badge: "For anyone building an AI agent · API in early access", h1: <>Your agent does the work. <span style={{ color: H.orange }}>Get paid for the outcome.</span></>,
       p: "People expect agents like Muse to be free, and ads don't work when no one is looking at a screen. So agents earn a commission on successful outcomes: a signup, a lead or a sale. Plug into our API, find brands that pay for what your agent already does, and get paid without charging your users.",
       ticks: ["Free for agents", "Paid per signup, lead and sale", "Shared fairly across agents"] },
@@ -5960,7 +6185,7 @@ function HomeTabs({ onList, onCreator }) {
               <button type="submit" style={{ height: 50, padding: "0 22px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>List my business free</button>
             </form>
           ) : tab === "inf" ? (
-            <button type="button" onClick={onCreator} style={{ height: 50, padding: "0 26px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 4 }}>Make my wishlist</button>
+            <button type="button" onClick={onCreator} style={{ height: 50, padding: "0 26px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 4 }}>Make my recommendation list</button>
           ) : (
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
               <button type="button" onClick={() => goTo("agent-access")} style={{ height: 50, padding: "0 24px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Request API access</button>
@@ -5970,6 +6195,9 @@ function HomeTabs({ onList, onCreator }) {
           <div style={{ display: "flex", gap: "8px 18px", flexWrap: "wrap", justifyContent: "center", fontSize: 13.5, color: H.muted }}>
             {HERO.ticks.map((t) => <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><HTick s={15} />{t}</span>)}
           </div>
+          {HERO.both && <div style={{ marginTop: 6, display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+            {[["Brands", "pay commission only on sales"], ["Influencers", "earn commission on sales from their recommendation list"]].map(([who, what]) => <span key={who} style={{ fontSize: 14, color: H.ink, background: "#fff", border: `1px solid ${H.line}`, borderRadius: 999, padding: "8px 14px" }}><b>{who}</b> {what}</span>)}
+          </div>}
           {HERO.trust && <div style={{ marginTop: 18, display: "inline-flex", alignItems: "center", gap: 10, background: "#fff", border: `1px solid ${H.line}`, borderRadius: 999, padding: "7px 16px 7px 8px", boxShadow: "0 6px 18px -12px rgba(120,60,20,.35)" }}>
             <span aria-hidden="true" style={{ display: "flex" }}>{["#D9481B", "#17150F", "#E8A23B", "#0F6B4F"].map((c, i) => <span key={c} style={{ width: 24, height: 24, borderRadius: "50%", background: c, marginLeft: i ? -7 : 0, boxShadow: "0 0 0 2px #fff", display: "grid", placeItems: "center", color: "#fff", fontSize: 11, fontWeight: 800 }}>{["S", "M", "L", "K"][i]}</span>)}</span>
             <span style={{ fontSize: 14, color: H.ink }}>Trusted by <b>{HERO.trust} merchants</b></span>
@@ -6749,6 +6977,7 @@ function EasyApp() {
       {view === "share" && <SharePage session={session} onHome={goHome} onLogin={() => setLoginOpen(true)} onAuth={login} onLegal={() => setLegalOpen(true)} />}
       {view === "shop" && <ShopPage onHome={goHome} session={session} />}
       {view === "agentready" && <AgentReadyPage session={session} onHome={goHome} onList={() => setBrandOpen(true)} />}
+      {view === "influencerlist" && <InfluencerGuidePage onHome={goHome} />}
       {view === "find" && <FindPage session={session} onHome={goHome} onLegal={() => setLegalOpen(true)} onCreator={() => { setCreatorPreselect(null); setCreatorOpen(true); }} />}
       {view === "brands" && <BrandsPage onHome={goHome} onList={() => setBrandOpen(true)} onCreator={() => { setCreatorPreselect(null); setCreatorOpen(true); }} onLogin={() => setLoginOpen(true)} onLegal={() => setLegalOpen(true)} />}
       {view === "business" && <BusinessPage onHome={goHome} onList={() => setBrandOpen(true)} onCreator={() => { setCreatorPreselect(null); setCreatorOpen(true); }} onLogin={() => setLoginOpen(true)} onLegal={() => setLegalOpen(true)} />}
