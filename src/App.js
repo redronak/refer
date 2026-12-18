@@ -6142,7 +6142,7 @@ function HomeVideo() {
 }
 function HomeTabs({ onList, onCreator }) {
   const initial = (() => { try { const f = new URLSearchParams(window.location.search).get("for") || ""; return (HOME_TABS.find((t) => t[2] && t[2] === f) || HOME_TABS[0])[0]; } catch (e) { return "creators"; } })();
-  const [tab, setTab] = useState(initial); const [site, setSite] = useState("");
+  const [tab, setTab] = useState(initial); const [site, setSite] = useState(""); const [promo, setPromo] = useState(false);
   const pick = (t) => { setTab(t); try { const u = new URL(window.location.href); const f = (HOME_TABS.find((x) => x[0] === t) || [])[2]; if (f) u.searchParams.set("for", f); else u.searchParams.delete("for"); window.history.replaceState({}, "", u.pathname + u.search); } catch (e) {} };
   const listBrand = (e) => { if (e) e.preventDefault(); try { if (site.trim()) sessionStorage.setItem("er_prefill_site", site.trim()); } catch (x) {} onList(); };
   const brands = tab === "ai", forBrands = tab === "ai" || tab === "creators";
@@ -6323,6 +6323,11 @@ function HomeTabs({ onList, onCreator }) {
         </section>
         <HomeSteps title="to your first link." steps={[["Pick your favourites", "One question per category, tap to choose."], ["Rate them", "Stars are required, a note is optional."], ["Share your link", "Story, bio, groups, YouTube. Earn from every checked signup and sale."]]} />
         <HomeCTA title={<>Turn “what do you use?” into <span style={{ color: H.orange }}>income.</span></>} sub="Free to join. Paid for every checked signup and sale." cta="Make my wishlist" onClick={onCreator} />
+        <div style={{ textAlign: "center", padding: "0 22px 56px" }}>
+          <button type="button" onClick={() => setPromo(true)} style={{ height: 50, padding: "0 24px", border: `1px solid ${H.line}`, borderRadius: 999, background: "#fff", color: H.ink, fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Share {SITE_NAME} on your story</button>
+          <div style={{ marginTop: 8, fontSize: 13, color: H.muted }}>Invite creators and brands. Copy the link or post a ready-made story.</div>
+        </div>
+        {promo && <PromotePopup username={null} onClose={() => setPromo(false)} />}
       </>}
     </div>
   );
