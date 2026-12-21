@@ -4818,7 +4818,7 @@ function PhotoPick({ name, photo, onPhoto, required = true, nudge = false }) {
   </div>;
 }
 // For now: sign up as an affiliate (recorded), with what's on offer. The brand list with links is AffiliateLinksPage.
-const AFFILIATE_BRANDS = ["Nike", "Adidas", "Sephora", "Lululemon", "Spotify", "Airbnb", "Glossier", "Canva", "Notion", "Peloton"];
+const AFFILIATE_BRANDS = ["Nike", "Adidas", "Apple", "Sephora", "Lululemon", "Spotify", "Airbnb", "Glossier", "Canva", "Notion", "Peloton"];
 function AffiliatePage(props) { return AFFILIATE_LINKS ? <AffiliateLinksPage {...props} /> : <AffiliateSignupPage {...props} />; }
 function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
   const isCreator = session && session.role === "creator";
@@ -4846,16 +4846,16 @@ function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
       <section className="er-wrap" style={{ padding: "46px 22px 30px", textAlign: "center" }}>
         <span className="er-eyebrow">Affiliate program · Open to everyone</span>
         <h1 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(30px,5vw,48px)", fontWeight: 500, letterSpacing: "-.015em" }}>Create content. Earn on every sale.</h1>
-        <p style={{ margin: "0 auto", maxWidth: 560, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>Promote 8,000+ brands like Nike and Adidas in your posts, reels and videos. You get paid on every successful sale.</p>
+        <p style={{ margin: "0 auto", maxWidth: 560, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>Promote 8,000+ brands like Nike, Adidas and Apple in your posts, reels and videos. You get paid on every successful sale.</p>
         <div style={{ margin: "26px auto 0", maxWidth: 640, borderRadius: 20, background: C.ink, color: C.paper, padding: "22px 20px" }}>
           <div style={{ fontSize: "clamp(34px,7vw,52px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1 }}>8,000+ brands</div>
           <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px 22px" }}>
-            {AFFILIATE_BRANDS.map((b, i) => <span key={b} style={{ fontSize: i < 2 ? 22 : 17, fontWeight: 800, letterSpacing: "-.02em", color: i < 2 ? "#fff" : "rgba(255,255,255,.55)" }}>{b}</span>)}
+            {AFFILIATE_BRANDS.map((b, i) => <span key={b} style={{ fontSize: i < 3 ? 22 : 17, fontWeight: 800, letterSpacing: "-.02em", color: i < 3 ? "#fff" : "rgba(255,255,255,.55)" }}>{b}</span>)}
           </div>
           <div style={{ marginTop: 10, fontSize: 12.5, color: "rgba(255,255,255,.6)" }}>and thousands more</div>
         </div>
         <div style={{ margin: "18px auto 0", maxWidth: 720, display: "flex", flexWrap: "wrap", gap: 12 }}>
-          {point("🛍️", "8,000+ brands", "From Nike and Adidas to beauty, tech and apps.")}
+          {point("🛍️", "8,000+ brands", "From Nike, Adidas and Apple to beauty, tech and apps.")}
           {point("💸", "Paid on successful sales", "Every sale is checked, then you're paid 14 days later.")}
           {point("🙌", "Eligible for everyone", "No follower minimum. Creators, bloggers, students, anyone.")}
         </div>
@@ -6140,6 +6140,58 @@ function HomeVideo() {
     </section>
   );
 }
+// Easy Recommend "Join as an influencer" tab: same text and steps as ReferEasy's "For influencers" tab, with one button.
+function InfluencerTabRE({ onJoin, onShare }) {
+  const h1 = { margin: "14px 0 10px", fontSize: "clamp(34px,6vw,58px)", fontWeight: 500, letterSpacing: "-.02em", lineHeight: 1.05 };
+  const steps = (rows) => <ol style={{ listStyle: "none", margin: "14px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>{rows.map(([icon, t, d], i) => <li key={t} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+    <span style={{ width: 30, height: 30, borderRadius: "50%", background: C.ink, color: "#fff", fontSize: 13, fontWeight: 800, display: "grid", placeItems: "center", flexShrink: 0 }}>{i + 1}</span>
+    <span><span style={{ display: "block", fontSize: 15.5, fontWeight: 800, color: C.ink }}>{icon} {t}</span><span style={{ display: "block", fontSize: 14, color: C.muted, lineHeight: 1.5, marginTop: 1 }}>{d}</span></span></li>)}</ol>;
+  const option = (eyebrow, title, body, rows, extra, tint) => (
+    <section className="er-card" style={{ padding: "26px 22px", borderRadius: 22, background: tint || "#fff" }}>
+      <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: C.accentD }}>{eyebrow}</span>
+      <h2 className="er-serif" style={{ margin: "8px 0 6px", fontSize: "clamp(26px,4vw,36px)", fontWeight: 500, lineHeight: 1.12 }}>{title}</h2>
+      <p style={{ margin: 0, fontSize: 15.5, color: C.muted, lineHeight: 1.55, maxWidth: 620 }}>{body}</p>
+      {steps(rows)}
+      {extra}
+    </section>);
+  const joinBtn = <button type="button" className="er-btn er-btn-primary" style={{ fontSize: 16, padding: "14px 28px" }} onClick={onJoin}>Join as an influencer <Arrow size={16} /></button>;
+  return (
+    <div style={{ background: "#fff" }}>
+      <section className="er-wrap" style={{ padding: "20px 22px 10px", textAlign: "center" }}>
+        <span className="er-eyebrow">Free for everyone · No follower minimum</span>
+        <h1 className="er-serif" style={h1}>Recommend what you love.<br /><span className="er-luma-grad">Get paid on every sale.</span></h1>
+        <p style={{ margin: "0 auto", maxWidth: 600, fontSize: 16.5, color: C.muted, lineHeight: 1.55 }}>Two ways to earn commission on every sale, from 8,000+ brands like Nike, Adidas and Apple. Do one, or both.</p>
+        <div style={{ marginTop: 16, display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+          {[["📝", "Share a recommendation list"], ["🎥", "Create content with your brand links"]].map(([i, t]) => <span key={t} style={{ fontSize: 14.5, fontWeight: 700, color: C.ink, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 999, padding: "9px 16px" }}>{i} {t}</span>)}
+        </div>
+        <div style={{ marginTop: 22 }}>{joinBtn}</div>
+        <div style={{ marginTop: 8, fontSize: 13, color: C.muted }}>Takes 30 seconds. Free forever.</div>
+      </section>
+      <div className="er-wrap" style={{ padding: "20px 22px 30px", display: "flex", flexDirection: "column", gap: 18, maxWidth: 900 }}>
+        {option("Way 1 · Recommendation list", "Make your recommendation list", "One page with the brands and products you love. Put it in your bio and share it anywhere.", [
+          ["📝", "Create your list", "Pick brands and products you love. Takes 2 minutes."],
+          ["🔗", "Share it anywhere", "Add the link to your Instagram bio, your story, your YouTube description, WhatsApp, anywhere."],
+          ["🛍️", "People open it and shop", "Your followers browse your picks and buy from the brands."],
+          ["💸", "You get paid", "You earn a commission on every sale that comes through your list."],
+        ], <div style={{ marginTop: 22, background: C.panel, borderRadius: 18, padding: "22px 12px" }}><div style={{ textAlign: "center", fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: C.inkSoft, marginBottom: 14 }}>Example: a real creator's list</div><BioMock /></div>)}
+        {option("Way 2 · Create content (affiliate)", "Create content. Earn on every sale.", "Make posts, reels and videos about brands you love. Get your own affiliate link for any brand and earn a commission on every sale your content brings.", [
+          ["🏷️", "See every brand", "8,000+ brands like Nike, Adidas and Apple, with what each pays per sale and when you get paid."],
+          ["🔗", "Generate your URL", "One tap gives you your own link for any brand."],
+          ["🎥", "Post and earn", "Put it in your posts, reels and videos. Every sale is tracked and paid after the payout time."],
+        ], <div style={{ marginTop: 18, display: "flex", flexWrap: "wrap", gap: "8px 18px", alignItems: "baseline" }}>{AFFILIATE_BRANDS.slice(0, 6).map((b, i) => <span key={b} style={{ fontSize: i < 3 ? 22 : 16, fontWeight: 800, letterSpacing: "-.02em", color: i < 3 ? C.ink : C.muted }}>{b}</span>)}<span style={{ fontSize: 13, color: C.muted }}>and thousands more</span></div>, "#FBF7F0")}
+        <section style={{ textAlign: "center", padding: "18px 0 6px" }}>
+          <h2 className="er-serif" style={{ margin: "0 0 14px", fontSize: "clamp(26px,4vw,34px)", fontWeight: 500 }}>Ready to get paid for your list and your content?</h2>
+          {joinBtn}
+          <div style={{ marginTop: 8, fontSize: 13, color: C.muted }}>Sign up with your phone and a profile photo. Then make your list, or pick brands and get your links.</div>
+        </section>
+        <div style={{ textAlign: "center", padding: "10px 0 30px" }}>
+          <button type="button" onClick={onShare} style={{ height: 52, padding: "0 26px", border: "none", borderRadius: 999, background: "linear-gradient(135deg,#8B5CF6,#6D28D9)", color: "#fff", fontFamily: "inherit", fontSize: 15.5, fontWeight: 700, cursor: "pointer", boxShadow: "0 12px 26px -12px rgba(109,40,217,.7)" }}>Share {SITE_NAME} on your story</button>
+          <div style={{ marginTop: 8, fontSize: 13, color: C.muted }}>Invite creators and brands. Copy the link or post a ready-made story.</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 // First visit to the homepage: ask which of the 4 tabs fits, since people often aren't sure. Shown once per browser.
 const HOME_PICKS = [
   ["Influencers", [["creators", "I'm a brand", "Get influencers to recommend my products. Pay commission only on sales."], ["inf", "I'm a creator or influencer", "Share a recommendation list and earn commission on every sale."]]],
@@ -6163,7 +6215,7 @@ function HomePicker({ onPick, onClose }) {
     </Modal>
   );
 }
-function HomeTabs({ onList, onCreator }) {
+function HomeTabs({ onList, onCreator, onAffiliate }) {
   const initial = (() => { try { const f = new URLSearchParams(window.location.search).get("for") || ""; return (HOME_TABS.find((t) => t[2] && t[2] === f) || HOME_TABS[0])[0]; } catch (e) { return "creators"; } })();
   const [tab, setTab] = useState(initial); const [site, setSite] = useState(""); const [promo, setPromo] = useState(false);
   const [asking, setAsking] = useState(() => { try { return !new URLSearchParams(window.location.search).get("for") && !localStorage.getItem("er_home_picked"); } catch (e) { return false; } });
@@ -6180,8 +6232,8 @@ function HomeTabs({ onList, onCreator }) {
     creators: { badge: "For brands · creators recommend you", h1: <>Get recommended by <span style={{ color: H.orange }}>influencers.</span></>,
       p: "Creators add your products to their recommendation list and share it on Instagram, YouTube and WhatsApp. Their followers trust them, so they buy. You pay commission only on sales, and we check every one for fraud first.",
       ticks: ["Free to list", "Pay commission only on sales", "Every sale reviewed for fraud"], both: true },
-    inf: { badge: "Free for creators of any size", h1: <>Share what you love. <span style={{ color: H.orange }}>Get paid.</span></>,
-      p: "Make a recommendation list of products you actually use, share one link in your content, and earn commission on every sale it brings. Each sale is checked for fraud, so brands trust it and you get paid on time.",
+    inf: { badge: "Free for everyone · No follower minimum", h1: <>Recommend what you love. <span style={{ color: H.orange }}>Get paid on every sale.</span></>,
+      p: "Make one recommendation list of the products you actually use, share it anywhere, and earn commission on every sale. Brands like Nike, Adidas and Apple are ready to pay you.",
       ticks: ["Free, no follower minimum", "Earn commission on every sale", "One recommendation list to share"], both: true },
     agents: { badge: "For anyone building an AI agent · API in early access", h1: <>Your agent does the work. <span style={{ color: H.orange }}>Get paid for the outcome.</span></>,
       p: "People expect agents like Muse to be free, and ads don't work when no one is looking at a screen. So agents earn a commission on successful outcomes: a signup, a lead or a sale. Plug into our API, find brands that pay for what your agent already does, and get paid without charging your users.",
@@ -6195,6 +6247,7 @@ function HomeTabs({ onList, onCreator }) {
           <div role="tablist" aria-label="Who is this for" style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", maxWidth: "100%", gap: 4, background: "#fff", border: "1px solid #F0DCCD", padding: 4, borderRadius: 22, boxShadow: "0 6px 20px -10px rgba(178,61,18,.35)" }}>
             {HOME_TABS.filter(([k]) => HOME_TABS_SHOWN.includes(k) || k === tab).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => pick(k)} style={pill(tab === k)}>{l}</button>)}
           </div>
+          {tab !== "inf" && <>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: H.orangeD, background: H.orangeBg, border: "1px solid #FFD6BD", padding: "6px 12px", borderRadius: 999 }}>
             {HERO.badge}
           </span>
@@ -6211,7 +6264,7 @@ function HomeTabs({ onList, onCreator }) {
               <button type="submit" style={{ height: 50, padding: "0 22px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>List my business free</button>
             </form>
           ) : tab === "inf" ? (
-            <button type="button" onClick={onCreator} style={{ height: 50, padding: "0 26px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 4 }}>Make my recommendation list</button>
+            <button type="button" onClick={onAffiliate || onCreator} style={{ height: 50, padding: "0 26px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 4 }}>Join as an influencer</button>
           ) : (
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
               <button type="button" onClick={() => goTo("agent-access")} style={{ height: 50, padding: "0 24px", border: "none", borderRadius: 999, background: H.ink, color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Request API access</button>
@@ -6228,14 +6281,15 @@ function HomeTabs({ onList, onCreator }) {
             <span aria-hidden="true" style={{ display: "flex" }}>{["#D9481B", "#17150F", "#E8A23B", "#0F6B4F"].map((c, i) => <span key={c} style={{ width: 24, height: 24, borderRadius: "50%", background: c, marginLeft: i ? -7 : 0, boxShadow: "0 0 0 2px #fff", display: "grid", placeItems: "center", color: "#fff", fontSize: 11, fontWeight: 800 }}>{["S", "M", "L", "K"][i]}</span>)}</span>
             <span style={{ fontSize: 14, color: H.ink }}>Trusted by <b>{HERO.trust} merchants</b></span>
           </div>}
+          </>}
         </section>
-        {brands ? <><AgentJobs /><HomeVideo /></> : tab === "creators" ? <CreatorShowcase /> : tab === "agents" ? <AgentApiPanel /> : (
-          <section aria-label="A creator's wishlist and earnings" style={{ maxWidth: 1060, margin: "0 auto", padding: "10px 22px 60px", display: "flex", justifyContent: "center", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
+        {tab === "inf" ? <InfluencerTabRE onJoin={onAffiliate || onCreator} onShare={() => setPromo(true)} /> : brands ? <><AgentJobs /><HomeVideo /></> : tab === "creators" ? <CreatorShowcase /> : tab === "agents" ? <AgentApiPanel /> : (
+          <section aria-label="A creator's recommendation list and earnings" style={{ maxWidth: 1060, margin: "0 auto", padding: "10px 22px 60px", display: "flex", justifyContent: "center", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
             <div style={{ width: 290, maxWidth: "100%", background: H.ink, borderRadius: 40, padding: 12, boxShadow: "0 40px 80px -40px rgba(120,60,20,.45)" }}>
               <div style={{ background: "#fff", borderRadius: 30, overflow: "hidden" }}>
                 <div style={{ padding: "20px 18px 14px", textAlign: "center", borderBottom: "1px solid #F2E9E1" }}>
                   <div style={{ width: 56, height: 56, margin: "0 auto", borderRadius: "50%", background: "#FFE3D1", display: "grid", placeItems: "center", fontFamily: "Fraunces, Georgia, serif", fontSize: 24, color: H.orangeD }}>P</div>
-                  <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700 }}>@priya's wishlist</div>
+                  <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700 }}>@priya's recommendation list</div>
                   <div style={{ fontSize: 12, color: "#6B665C" }}>My best of 2026 · 8 products</div>
                 </div>
                 <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -6307,52 +6361,6 @@ function HomeTabs({ onList, onCreator }) {
         <AgentBuildersBody />
         <p style={{ maxWidth: 1160, margin: "-40px auto 30px", padding: "0 22px", fontSize: 11.5, color: "#6B665C", textAlign: "center" }}>Muse is a Meta product. Easy Recommend is independent and not affiliated with Meta.</p>
       </> : <>
-        <HomeStrip label="Share your link on" items={["Instagram stories", "Link in bio", "YouTube", "WhatsApp groups"]} />
-        <section className="er-wrap" style={{ maxWidth: 1160, margin: "0 auto", padding: "72px 22px 20px" }}>
-          <h2 style={{ ...homeSerif, margin: "0 0 10px", fontSize: "clamp(30px,4.6vw,42px)", lineHeight: 1.12 }}>Your audience already asks what you use. <span style={{ color: H.orange }}>Now it pays.</span></h2>
-          <p style={{ margin: "0 0 30px", fontSize: 17, color: H.muted, maxWidth: 640 }}>One wishlist link for everything you recommend: skincare, apps, gadgets, the lot.</p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-            <HomeFeature n="01" title="Create content you'd make anyway" art={
-              <div style={{ width: 190, height: 300, borderRadius: 22, background: H.ink, color: "#fff", padding: 18, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".12em", color: "#FFB48A" }}>MY BEST SUNSCREEN</div>
-                <div style={{ height: 130, borderRadius: 14, background: "#FBE3B8" }} />
-                <div style={{ fontSize: 12, fontWeight: 700, background: "#fff", color: H.ink, borderRadius: 10, padding: 8, textAlign: "center" }}>Link in story · 15% off</div>
-              </div>}>
-              <p style={homeP}>A reel, a story, a review video. We turn your picks into ready-made story images with the category heading on top.</p>
-            </HomeFeature>
-            <HomeFeature n="02" title="Build your wishlist in a quiz" art={
-              <div style={{ width: "100%", maxWidth: 340, background: "#fff", border: `1px solid ${H.line}`, borderRadius: 16, padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#6B665C" }}>Question 3 of 8</div>
-                <div style={{ fontSize: 18, fontWeight: 700 }}>Your best moisturizer?</div>
-                {["Oil-Free Moisturizer", "Water Gel Cream", "Ceramide Night Cream"].map((t, i) => <div key={t} style={{ border: i ? `1px solid ${H.line}` : `2px solid ${H.orange}`, borderRadius: 12, padding: "11px 12px", fontSize: 14, fontWeight: i ? 400 : 600 }}>{t}</div>)}
-              </div>}>
-              <p style={homeP}>Pick your favourite in each category and give it a star rating. A short note is optional. You get one link that's yours.</p>
-            </HomeFeature>
-            <HomeFeature n="03" title="Share it and get paid for signups and sales" art={
-              <div style={{ width: "100%", maxWidth: 340, background: "#fff", border: `1px solid ${H.line}`, borderRadius: 16, padding: 18, display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "#6B665C" }}>Example month</div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>₹8,000 of sales at 6%</span><b>₹480</b></div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>12 app signups at ₹50</span><b>₹600</b></div>
-                <div style={{ borderTop: "1px solid #F2E9E1", paddingTop: 8, display: "flex", justifyContent: "space-between", fontSize: 16 }}><span style={{ fontWeight: 700 }}>You earn</span><b style={{ color: H.green }}>₹1,080</b></div>
-                <div style={{ fontSize: 12, color: "#6B665C" }}>Example only. Rates are set by each brand.</div>
-              </div>}>
-              <p style={homeP}>Post it in your story, bio, groups or video. When someone signs up or buys from your list, you earn what that brand pays. Your followers get a discount too.</p>
-            </HomeFeature>
-            <HomeFeature id="fraud" n="04" title="Checked, so brands pay with confidence" art={
-              <div style={{ width: "100%", maxWidth: 340, background: "#fff", border: `1px solid ${H.line}`, borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
-                {[["Sale · ₹399", "ok", "Paid out"], ["Sale · ₹1,249", "wait", "In return window"], ["Signup · same phone ×5", "no", "Not counted"]].map(([t, k, l]) => <div key={t} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{t}</span><Status kind={k}>{l}</Status></div>)}
-              </div>}>
-              <p style={homeP}>Every signup and sale is reviewed before payout. Honest creators get paid faster, because brands trust the numbers.</p>
-              <HomeChecks items={["Real orders and signups, confirmed by the brand's site", "Your own purchases and duplicate signups don't count", "Bot and fake clicks filtered out", "Returned orders are taken back"]} />
-            </HomeFeature>
-          </div>
-        </section>
-        <HomeSteps title="to your first link." steps={[["Pick your favourites", "One question per category, tap to choose."], ["Rate them", "Stars are required, a note is optional."], ["Share your link", "Story, bio, groups, YouTube. Earn from every checked signup and sale."]]} />
-        <HomeCTA title={<>Turn “what do you use?” into <span style={{ color: H.orange }}>income.</span></>} sub="Free to join. Paid for every checked signup and sale." cta="Make my wishlist" onClick={onCreator} />
-        <div style={{ textAlign: "center", padding: "0 22px 56px" }}>
-          <button type="button" onClick={() => setPromo(true)} style={{ height: 52, padding: "0 26px", border: "none", borderRadius: 999, background: "linear-gradient(135deg,#8B5CF6,#6D28D9)", color: "#fff", fontFamily: "inherit", fontSize: 15.5, fontWeight: 700, cursor: "pointer", boxShadow: "0 12px 26px -12px rgba(109,40,217,.7)" }}>Share {SITE_NAME} on your story</button>
-          <div style={{ marginTop: 8, fontSize: 13, color: H.muted }}>Invite creators and brands. Copy the link or post a ready-made story.</div>
-        </div>
         {promo && <PromotePopup username={null} onClose={() => setPromo(false)} />}
       </>}
     </div>
@@ -6497,7 +6505,7 @@ function Landing({ agentHome, creators, session, onList, onCreator, onAdmin, onP
         </div>
       </header>
 
-      {REFER_SITE && !agentHome ? <ReferHome onCreator={onCreator} onAffiliate={onAffiliate} onList={onList} /> : agentHome ? <HomeTabs onList={onList} onCreator={onCreator} /> : <>
+      {REFER_SITE && !agentHome ? <ReferHome onCreator={onCreator} onAffiliate={onAffiliate} onList={onList} /> : agentHome ? <HomeTabs onList={onList} onCreator={onCreator} onAffiliate={onAffiliate} /> : <>
       <LumaHero title={<>Share what<br />you love,<br /><span className="er-luma-grad">get paid.</span></>} onCreator={onCreator} onList={onList} onShare={SHARE_BRAND ? onShare : undefined} link={["Are you a brand? See more", onBrands]}
         sub={SHARE_BRAND ? "Three ways to earn: make a list of brands you love, share a brand on your story, or create content with your affiliate link. Get a commission on every sale." : REFER_SITE ? "Make a list of brands you love and earn, or create content and earn a commission on every sale. Own a brand? Join free and pay only on sales." : "Two ways to earn: make a list of brands you love, or create content with your affiliate link. Get a commission on every sale."} />
       <BrandStrip label="Recommend 1,000+ brands, including" />
