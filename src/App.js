@@ -6140,9 +6140,34 @@ function HomeVideo() {
     </section>
   );
 }
+// First visit to the homepage: ask which of the 4 tabs fits, since people often aren't sure. Shown once per browser.
+const HOME_PICKS = [
+  ["Influencers", [["creators", "I'm a brand", "Get influencers to recommend my products. Pay commission only on sales."], ["inf", "I'm a creator or influencer", "Share a recommendation list and earn commission on every sale."]]],
+  ["AI agents", [["ai", "I'm a brand", "Get AI shopping agents to recommend me. Pay only on sales, signups or leads."], ["agents", "I build AI agents", "Earn when your agent brings a sale, signup or lead."]]],
+];
+function HomePicker({ onPick, onClose }) {
+  return (
+    <Modal onClose={onClose}>
+      <div style={{ padding: "26px 22px 20px" }}>
+        <h2 style={{ ...homeSerif, margin: "0 0 4px", fontSize: 26, textAlign: "center" }}>What brings you here?</h2>
+        <p style={{ margin: "0 0 16px", fontSize: 14, color: H.muted, textAlign: "center" }}>Pick one and we'll show you the right page.</p>
+        {HOME_PICKS.map(([group, opts]) => <div key={group} style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: H.orangeD, margin: "0 0 6px 2px" }}>{group}</div>
+          {opts.map(([k, title, sub]) => <button key={k} type="button" onClick={() => onPick(k)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", background: "#fff", border: `1px solid ${H.line}`, borderRadius: 14, padding: "12px 14px", marginBottom: 8, cursor: "pointer", fontFamily: "inherit" }}>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 15, fontWeight: 700, color: H.ink }}>{title}</span><span style={{ display: "block", fontSize: 13, color: H.muted, marginTop: 2, lineHeight: 1.4 }}>{sub}</span></span>
+            <Arrow size={16} />
+          </button>)}
+        </div>)}
+        <button type="button" onClick={onClose} style={{ display: "block", margin: "6px auto 0", background: "none", border: "none", color: H.muted, fontSize: 13.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", textDecoration: "underline" }}>Just looking around</button>
+      </div>
+    </Modal>
+  );
+}
 function HomeTabs({ onList, onCreator }) {
   const initial = (() => { try { const f = new URLSearchParams(window.location.search).get("for") || ""; return (HOME_TABS.find((t) => t[2] && t[2] === f) || HOME_TABS[0])[0]; } catch (e) { return "creators"; } })();
   const [tab, setTab] = useState(initial); const [site, setSite] = useState(""); const [promo, setPromo] = useState(false);
+  const [asking, setAsking] = useState(() => { try { return !new URLSearchParams(window.location.search).get("for") && !localStorage.getItem("er_home_picked"); } catch (e) { return false; } });
+  const donePicking = (k) => { try { localStorage.setItem("er_home_picked", k || "skip"); } catch (e) {} setAsking(false); if (k) { pick(k); window.scrollTo({ top: 0 }); } };
   const pick = (t) => { setTab(t); try { const u = new URL(window.location.href); const f = (HOME_TABS.find((x) => x[0] === t) || [])[2]; if (f) u.searchParams.set("for", f); else u.searchParams.delete("for"); window.history.replaceState({}, "", u.pathname + u.search); } catch (e) {} };
   const listBrand = (e) => { if (e) e.preventDefault(); try { if (site.trim()) sessionStorage.setItem("er_prefill_site", site.trim()); } catch (x) {} onList(); };
   const brands = tab === "ai", forBrands = tab === "ai" || tab === "creators";
@@ -6164,6 +6189,7 @@ function HomeTabs({ onList, onCreator }) {
   }[tab];
   return (
     <div style={{ background: "#fff", color: H.ink }}>
+      {asking && <HomePicker onPick={donePicking} onClose={() => donePicking(null)} />}
       <div style={{ background: "radial-gradient(70% 60% at 50% 0%, #FFE3D1 0%, #FFF4EC 45%, #FFFFFF 75%)" }}>
         <section style={{ maxWidth: 900, margin: "0 auto", padding: "40px 22px 28px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
           <div role="tablist" aria-label="Who is this for" style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", maxWidth: "100%", gap: 4, background: "#fff", border: "1px solid #F0DCCD", padding: 4, borderRadius: 22, boxShadow: "0 6px 20px -10px rgba(178,61,18,.35)" }}>
@@ -6324,7 +6350,7 @@ function HomeTabs({ onList, onCreator }) {
         <HomeSteps title="to your first link." steps={[["Pick your favourites", "One question per category, tap to choose."], ["Rate them", "Stars are required, a note is optional."], ["Share your link", "Story, bio, groups, YouTube. Earn from every checked signup and sale."]]} />
         <HomeCTA title={<>Turn “what do you use?” into <span style={{ color: H.orange }}>income.</span></>} sub="Free to join. Paid for every checked signup and sale." cta="Make my wishlist" onClick={onCreator} />
         <div style={{ textAlign: "center", padding: "0 22px 56px" }}>
-          <button type="button" onClick={() => setPromo(true)} style={{ height: 50, padding: "0 24px", border: `1px solid ${H.line}`, borderRadius: 999, background: "#fff", color: H.ink, fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Share {SITE_NAME} on your story</button>
+          <button type="button" onClick={() => setPromo(true)} style={{ height: 52, padding: "0 26px", border: "none", borderRadius: 999, background: "linear-gradient(135deg,#8B5CF6,#6D28D9)", color: "#fff", fontFamily: "inherit", fontSize: 15.5, fontWeight: 700, cursor: "pointer", boxShadow: "0 12px 26px -12px rgba(109,40,217,.7)" }}>Share {SITE_NAME} on your story</button>
           <div style={{ marginTop: 8, fontSize: 13, color: H.muted }}>Invite creators and brands. Copy the link or post a ready-made story.</div>
         </div>
         {promo && <PromotePopup username={null} onClose={() => setPromo(false)} />}
