@@ -767,24 +767,23 @@ function BusinessDetail({ id, onClose, onRecommend, autoLink, onAuth }) {
 /* ---------- Brand onboarding ---------- */
 function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
   const [step, setStep] = useState(0);
-  const [f, setF] = useState(() => ({ name: "", phone: "", website: (() => { try { const v = sessionStorage.getItem("er_prefill_site") || ""; sessionStorage.removeItem("er_prefill_site"); return v; } catch (e) { return ""; } })(), categories: [], city: "", online: false, commissionType: "percent", commissionPct: 15, commissionFlat: 25, discount: 0, discOn: false, discountCode: "", agentSalePct: 15, agentSaleFlat: 0, agentPerLead: 0, agentPerSignup: 0, agentActions: [] }));
+  const [f, setF] = useState(() => ({ name: "", email: "", password: "", phone: "", website: (() => { try { const v = sessionStorage.getItem("er_prefill_site") || ""; sessionStorage.removeItem("er_prefill_site"); return v; } catch (e) { return ""; } })(), categories: [], city: "", online: false, commissionType: "percent", commissionPct: 15, commissionFlat: 25, discount: 0, discOn: false, discountCode: "", agentSalePct: 15, agentSaleFlat: 0, agentPerLead: 0, agentPerSignup: 0, agentActions: [] }));
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const [otp, setOtp] = useState(""); const [sent, setSent] = useState(false); const [sending, setSending] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const toggleCat = (c) => set("categories", f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c]);
   const commValid = (f.commissionType === "percent" && f.commissionPct > 0) || (f.commissionType === "flat" && f.commissionFlat > 0) || (f.commissionType === "both" && f.commissionPct > 0 && f.commissionFlat > 0);
   const discValid = !f.discOn || (f.discount > 0 && f.discountCode.length >= 2);   // a customer discount needs its code
-  const valid = [f.website.trim() && f.categories.length > 0, f.name.trim() && f.phone.trim() && (f.online || f.city.trim()), commValid && discValid, /^\d{6}$/.test(otp.trim())];
-  const titles = ["Get discovered", "About your business", "Your terms", "Verify your number"];
+  const valid = [f.website.trim() && f.categories.length > 0, f.name.trim() && emailOk(f.email) && f.password.length >= 6 && (f.online || f.city.trim()), commValid && discValid];
+  const titles = ["Get discovered", "About your business", "Your terms"];
   const sendCode = async () => { if (!f.phone.trim()) return; setSending(true); setErr(""); try { await api("/otp/send", { method: "POST", body: { phone: f.phone } }); setSent(true); } catch (e) { setErr(e.message); } finally { setSending(false); } };
-  useEffect(() => { if (step === 3 && !sent && f.phone.trim()) sendCode(); }, [step]);
 
 
   const submit = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await api("/business", { method: "POST", body: { name: f.name, phone: f.phone, otp: otp.trim(), website: f.website, categories: f.categories, city: f.city, online: f.online, commissionType: f.commissionType, commissionPct: f.commissionPct, commissionFlat: f.commissionFlat, discount: f.discOn ? f.discount : 0, discountCode: f.discOn ? f.discountCode : "", agentSalePct: f.agentSalePct, agentSaleFlat: f.agentSaleFlat, agentPerLead: f.agentPerLead, agentPerSignup: f.agentPerSignup, agentActions: f.agentActions.filter((x) => x.name.trim() && x.amount > 0).map((x) => ({ name: x.name.trim(), amount: x.amount })), contacts: ["website"] } });
-      if (r && r.token) onLogin({ role: "brand", token: r.token, phone: f.phone });
+      const r = await api("/business", { method: "POST", body: { name: f.name, email: f.email.trim(), password: f.password, phone: f.phone.trim(), website: f.website, categories: f.categories, city: f.city, online: f.online, commissionType: f.commissionType, commissionPct: f.commissionPct, commissionFlat: f.commissionFlat, discount: f.discOn ? f.discount : 0, discountCode: f.discOn ? f.discountCode : "", agentSalePct: f.agentSalePct, agentSaleFlat: f.agentSaleFlat, agentPerLead: f.agentPerLead, agentPerSignup: f.agentPerSignup, agentActions: f.agentActions.filter((x) => x.name.trim() && x.amount > 0).map((x) => ({ name: x.name.trim(), amount: x.amount })), contacts: ["website"] } });
+      if (r && r.token) onLogin({ role: "brand", token: r.token, email: f.email.trim() });
       onRefresh(); onDone({ name: f.name, live: r && r.status === "approved" });
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
@@ -794,8 +793,8 @@ function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
       <div style={{ padding: "30px 28px" }}>
         <span className="er-eyebrow">List your business</span>
         <h2 className="er-serif" style={{ margin: "8px 0 4px", fontSize: 27, fontWeight: 500 }}>{titles[step]}</h2>
-        <p style={{ margin: "0 0 16px", fontSize: 14, color: C.muted }}>Step {step + 1} of 4 · You only pay creators when a referral converts.</p>
-        <Stepper step={step} total={4} />
+        <p style={{ margin: "0 0 16px", fontSize: 14, color: C.muted }}>Step {step + 1} of 3 · You only pay creators when a referral converts.</p>
+        <Stepper step={step} total={3} />
         <div style={{ marginTop: 22, display: "flex", flexDirection: "column", gap: 16 }}>
           {step === 0 && <>
             <Field label="Website or app URL" hint="Where customers go to buy or sign up."><input className="er-input" placeholder="brand.com" value={f.website} onChange={(e) => set("website", e.target.value)} /></Field>
@@ -808,7 +807,9 @@ function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
           </>}
           {step === 1 && <>
             <Field label="Brand, product, or app name"><input className="er-input" placeholder="Lumière Skincare, Focusly app, etc." value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
-            <Field label="Mobile number" hint="We'll text a 6-digit code. You'll sign in with this number from now on."><PhoneInput value={f.phone} onChange={(v) => set("phone", v)} /></Field>
+            <Field label="Email" hint="You'll sign in with this email."><input className="er-input" type="email" autoComplete="email" placeholder="you@brand.com" value={f.email} onChange={(e) => set("email", e.target.value)} /></Field>
+            <Field label="Password" hint="At least 6 characters."><input className="er-input" type="password" autoComplete="new-password" placeholder="Create a password" value={f.password} onChange={(e) => set("password", e.target.value)} /></Field>
+            <Field label="Mobile number (optional)" hint="Only if you'd like sale updates by text."><PhoneInput value={f.phone} onChange={(v) => set("phone", v)} /></Field>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: "13px 16px" }}>
               <div><div style={{ fontSize: 14, fontWeight: 600 }}>Online Global</div><div style={{ fontSize: 12.5, color: C.muted }}>Software-only business, served anywhere.</div></div>
               <button type="button" onClick={() => set("online", !f.online)} style={{ position: "relative", width: 46, height: 27, borderRadius: 99, border: "none", cursor: "pointer", background: f.online ? C.accent : "#CFC8BA", transition: "background .15s" }}>
@@ -913,20 +914,13 @@ function BrandModal({ onClose, onDone, onRefresh, onLogin }) {
             </section>
             </div>
           </>}
-          {step === 3 && <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <p style={{ margin: 0, fontSize: 14, color: C.muted }}>We texted a 6-digit code to <b style={{ color: C.ink }}>{f.phone}</b>. Enter it to finish, we'll review your listing shortly.</p>
-            <Field label="Verification code">
-              <input className="er-input" inputMode="numeric" maxLength={6} placeholder="123456" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} style={{ letterSpacing: ".3em", fontSize: 18, textAlign: "center" }} autoFocus />
-            </Field>
-            <button type="button" onClick={sendCode} disabled={sending} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: 0, cursor: sending ? "default" : "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600, color: C.accentD }}>{sending ? "Sending…" : sent ? "Resend code" : "Send code"}</button>
-            <ErrBox msg={err} />
-          </div>}
+          <ErrBox msg={err} />
         </div>
         <div style={{ marginTop: 26, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           {step > 0 ? <button className="er-btn er-btn-ghost" onClick={() => setStep(step - 1)}><ChevL size={16} /> Back</button> : <span />}
-          {step < 3
+          {step < 2
             ? <button className="er-btn er-btn-primary" disabled={!valid[step]} onClick={() => setStep(step + 1)}>Continue <ChevR size={16} /></button>
-            : <button className="er-btn er-btn-primary" disabled={busy || !valid[3]} onClick={submit}><Check size={16} /> {busy ? "Submitting…" : f.online ? "Submit for review" : "Go live"}</button>}
+            : <button className="er-btn er-btn-primary" disabled={busy || !valid[2]} onClick={submit}><Check size={16} /> {busy ? "Submitting…" : f.online ? "Submit for review" : "Go live"}</button>}
         </div>
       </div>
     </Modal>
@@ -956,6 +950,7 @@ function LoginModal({ onClose, onLogin, onAfterCreator, onAfterBrand }) {
   const [cName, setCName] = useState(""); const [cPass, setCPass] = useState("");
   // brand
   const [phone, setPhone] = useState(""); const [bOtp, setBOtp] = useState(""); const [bSent, setBSent] = useState(false);
+  const [bEmail, setBEmail] = useState(""); const [bPass, setBPass] = useState(""); const [byPhone, setByPhone] = useState(false);
   const sendBrandCode = async () => { if (!phone) return; setBusy(true); setErr(""); try { await api("/otp/send", { method: "POST", body: { phone } }); setBSent(true); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
 
   const creatorLogin = async () => {
@@ -964,6 +959,11 @@ function LoginModal({ onClose, onLogin, onAfterCreator, onAfterBrand }) {
     const isPhone = /^[+\d\s().-]+$/.test(id) && id.replace(/\D/g, "").length >= 7;
     const body = id.includes("@") || isPhone ? { email: id, password: cPass } : { username: id, password: cPass };
     try { const r = await api("/creator/login", { method: "POST", body }); onLogin({ role: "creator", token: r.token, username: r.username }); onAfterCreator(r.username); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const brandPassLogin = async () => {
+    setBusy(true); setErr("");
+    try { const r = await api("/business/login/password", { method: "POST", body: { email: bEmail.trim(), password: bPass } }); onLogin({ role: "brand", token: r.token, email: bEmail.trim() }); onAfterBrand(); }
     catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const brandLogin = async () => {
@@ -999,7 +999,15 @@ function LoginModal({ onClose, onLogin, onAfterCreator, onAfterBrand }) {
           </div>
         </div>}
 
-        {mode === "brand" && <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {mode === "brand" && !byPhone && <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <Field label="Email"><input className="er-input" type="email" autoComplete="email" placeholder="you@brand.com" value={bEmail} onChange={(e) => setBEmail(e.target.value)} /></Field>
+          <Field label="Password"><input className="er-input" type="password" autoComplete="current-password" placeholder="Your password" value={bPass} onChange={(e) => setBPass(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && bEmail && bPass) brandPassLogin(); }} /></Field>
+          <button className="er-btn er-btn-primary er-btn-block" disabled={!emailOk(bEmail) || !bPass || busy} onClick={brandPassLogin}>{busy ? "…" : "Log in"}</button>
+          <button type="button" onClick={() => { setErr(""); setByPhone(true); }} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600, color: C.muted, textDecoration: "underline" }}>Signed up with a mobile number? Log in with a code</button>
+          <ErrBox msg={err} />
+          <button className="er-btn er-btn-ghost" style={{ alignSelf: "flex-start" }} onClick={() => setMode(null)}><ChevL size={16} /> Back</button>
+        </div>}
+        {mode === "brand" && byPhone && <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <Field label="Mobile number" hint="The number you signed up with."><PhoneInput value={phone} onChange={setPhone} disabled={bSent} /></Field>
           {!bSent
             ? <button className="er-btn er-btn-primary er-btn-block" disabled={!phone || busy} onClick={sendBrandCode}>{busy ? "Sending…" : "Send code"}</button>
@@ -1009,7 +1017,7 @@ function LoginModal({ onClose, onLogin, onAfterCreator, onAfterBrand }) {
                 <button type="button" onClick={sendBrandCode} disabled={busy} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600, color: C.accentD }}>Resend code</button>
               </>}
           <ErrBox msg={err} />
-          <button className="er-btn er-btn-ghost" style={{ alignSelf: "flex-start" }} onClick={() => setMode(null)}><ChevL size={16} /> Back</button>
+          <button className="er-btn er-btn-ghost" style={{ alignSelf: "flex-start" }} onClick={() => { setByPhone(false); setErr(""); }}><ChevL size={16} /> Back</button>
         </div>}
       </div>
     </Modal>
@@ -7051,4 +7059,4 @@ function showRenameNotice() {
 export default function App() {
   const [renamed] = useState(showRenameNotice());
   return renamed ? <RetentionApp /> : <EasyApp />;
-}
+}s
