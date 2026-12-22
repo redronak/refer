@@ -7059,4 +7059,4 @@ function showRenameNotice() {
 export default function App() {
   const [renamed] = useState(showRenameNotice());
   return renamed ? <RetentionApp /> : <EasyApp />;
-}s
+}
