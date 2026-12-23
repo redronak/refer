@@ -4509,9 +4509,9 @@ function TopCreators({ onList }) {
   );
 }
 /* Quick sign up / log in, right where someone is about to share (we need an account to track and pay). */
-function QuickJoin({ brand, onClose, onDone, general, gate, affiliate }) {
+function QuickJoin({ brand, onClose, onDone, general, gate, affiliate, prefill }) {
   const [mode, setMode] = useState("signup");
-  const [username, setUsername] = useState(""); const [id, setId] = useState(""); const [pass, setPass] = useState(""); const [photo, setPhoto] = useState(""); const [followers, setFollowers] = useState("");
+  const [username, setUsername] = useState((prefill && prefill.username) || ""); const [id, setId] = useState(""); const [pass, setPass] = useState(""); const [photo, setPhoto] = useState(""); const [followers, setFollowers] = useState((prefill && prefill.followers) || "");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const isEmail = id.includes("@"); const digits = id.replace(/\D/g, "");
   const isPhone = !isEmail && /^[+\d\s().-]+$/.test(id) && digits.length >= 7;
@@ -4828,9 +4828,50 @@ function PhotoPick({ name, photo, onPhoto, required = true, nudge = false }) {
 // For now: sign up as an affiliate (recorded), with what's on offer. The brand list with links is AffiliateLinksPage.
 const AFFILIATE_BRANDS = ["Nike", "Adidas", "Apple", "Sephora", "Lululemon", "Spotify", "Airbnb", "Glossier", "Canva", "Notion", "Peloton"];
 function AffiliatePage(props) { return AFFILIATE_LINKS ? <AffiliateLinksPage {...props} /> : <AffiliateSignupPage {...props} />; }
+// Before sign-up: ask followers, show a monthly estimate and their own links for big brands, then push to sign up.
+// Per-sale amounts are examples for the estimate only (not each brand's real rate).
+const PREVIEW_BRANDS = [["Nike", "nike", "#111", 8, 400], ["Adidas", "adidas", "#1D1D1F", 6, 300], ["Amazon", "amazon", "#FF9900", 3, 150]];
+function AffiliatePreview({ onClaim }) {
+  const [fol, setFol] = useState(""); const [handle, setHandle] = useState("");
+  const n = Math.min(10000000, Number(String(fol).replace(/[^0-9]/g, "")) || 0);
+  const inr = VIEWER_CUR === "INR";
+  const perSale = PREVIEW_BRANDS.reduce((t, b) => t + (inr ? b[4] : b[3]), 0);
+  const mid = n * AFF_RATE * 4 * perSale;   // 4 posts a month across these 3 brands
+  const fmt = (v) => money(Math.max(0, Math.round(v)), inr ? "INR" : "USD");
+  const slug = slugify(handle) || "yourname";
+  return (
+    <div className="er-card" style={{ margin: "0 auto", maxWidth: 620, padding: "22px 20px", textAlign: "left", borderRadius: 22, boxShadow: "0 30px 60px -34px rgba(60,30,10,.45)" }}>
+      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: C.accentD }}>See what you could earn</div>
+      <label style={{ display: "block", marginTop: 10, fontSize: 17, fontWeight: 700, color: C.ink }} htmlFor="aff-fol">How many followers do you have?</label>
+      <input id="aff-fol" className="er-input" inputMode="numeric" placeholder="e.g. 12,000 (your biggest account)" value={fol} onChange={(e) => setFol(e.target.value.replace(/[^0-9,]/g, "").slice(0, 12))} style={{ marginTop: 8, fontSize: 18, height: 52 }} />
+      <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {[1000, 5000, 10000, 50000, 100000].map((v) => <button key={v} type="button" onClick={() => setFol(v.toLocaleString("en-US"))} aria-pressed={n === v} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, borderRadius: 999, padding: "6px 12px", border: `1px solid ${n === v ? C.ink : C.line}`, background: n === v ? C.ink : "#fff", color: n === v ? "#fff" : C.ink }}>{v >= 1000 ? v / 1000 + "k" : v}</button>)}
+      </div>
+      <div style={{ marginTop: 16, borderRadius: 16, background: n ? C.accentSoft : C.panel, padding: "14px 16px" }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: C.inkSoft }}>You could earn</div>
+        <div style={{ fontSize: "clamp(26px,5vw,34px)", fontWeight: 800, color: n ? C.accentD : C.muted, letterSpacing: "-.02em" }}>{n ? <>{fmt(mid * 0.5)} – {fmt(mid * 2)} <span style={{ fontSize: 15, fontWeight: 600, color: C.muted }}>a month</span></> : "Enter your followers"}</div>
+        <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.45, marginTop: 2 }}>Estimate only, from 4 posts a month with these 3 brands: about 20% of followers see a post, 2% tap, 3% buy. Real results vary.</div>
+      </div>
+      <div style={{ marginTop: 16, fontSize: 15, fontWeight: 700, color: C.ink }}>Your own links</div>
+      <input className="er-input" placeholder="Your name or Instagram handle" value={handle} onChange={(e) => setHandle(e.target.value.slice(0, 30))} style={{ marginTop: 8 }} aria-label="Your name or Instagram handle" />
+      <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+        {PREVIEW_BRANDS.map(([name, key, col, usd, rs]) => <div key={key} style={{ display: "flex", alignItems: "center", gap: 12, border: `1px solid ${C.line}`, borderRadius: 14, padding: "10px 12px", background: "#fff" }}>
+          <span style={{ width: 42, height: 42, borderRadius: 12, background: col, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 16, flexShrink: 0 }}>{name[0]}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 15, fontWeight: 700, color: C.ink }}>{name} <span style={{ fontSize: 12.5, fontWeight: 600, color: C.accentD }}>· about {money(inr ? rs : usd, inr ? "INR" : "USD")} per sale</span></span>
+            <span style={{ display: "block", fontSize: 13.5, fontWeight: 600, color: C.ink, overflowWrap: "anywhere", marginTop: 2 }}>{SITE_HOST}/r/{slug}/{key}</span>
+            <span style={{ display: "block", fontSize: 11.5, fontWeight: 700, color: C.muted, marginTop: 2 }}>🔒 Yours after sign-up</span>
+          </span>
+        </div>)}
+      </div>
+      <button type="button" className="er-btn er-btn-primary er-btn-block" style={{ marginTop: 16, fontSize: 16, height: 54 }} onClick={() => onClaim({ followers: n ? String(n) : "", username: slugify(handle) })}>Claim my links · Sign up free <Arrow size={16} /></button>
+      <div style={{ marginTop: 8, fontSize: 12.5, color: C.muted, textAlign: "center" }}>Takes 30 seconds. No follower minimum. Free forever.</div>
+    </div>
+  );
+}
 function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
   const isCreator = session && session.role === "creator";
-  const [open, setOpen] = useState(false); const [me, setMe] = useState(null); const [photo, setPhoto] = useState(""); const [fol, setFol] = useState(""); const [busy, setBusy] = useState(false); const [nudge, setNudge] = useState(false);
+  const [open, setOpen] = useState(false); const [prefill, setPrefill] = useState(null); const [me, setMe] = useState(null); const [photo, setPhoto] = useState(""); const [fol, setFol] = useState(""); const [busy, setBusy] = useState(false); const [nudge, setNudge] = useState(false);
   const load = () => api("/affiliate/me", { method: "POST", body: { token: session.token } }).then(setMe).catch(() => setMe({ affiliate: false, followers: null, image: false, links: [] }));
   useEffect(() => { if (isCreator) load(); else setMe(null); }, [isCreator && session.token]);
   if (isCreator && me && me.affiliate) return <AffiliateDashboard session={session} me={me} setMe={setMe} onHome={onHome} onLegal={onLegal} />;
@@ -4849,12 +4890,13 @@ function AffiliateSignupPage({ session, onHome, onLogin, onLegal, onAuth }) {
   const point = (icon, title, body) => <div className="er-card" style={{ flex: "1 1 220px", padding: "16px 18px", textAlign: "left" }}><div style={{ fontSize: 22 }}>{icon}</div><div style={{ marginTop: 6, fontSize: 16, fontWeight: 800, color: C.ink }}>{title}</div><div style={{ marginTop: 3, fontSize: 13.5, color: C.muted, lineHeight: 1.5 }}>{body}</div></div>;
   return (
     <div>
-      {open && <QuickJoin affiliate onClose={() => setOpen(false)} onDone={(sess) => { setOpen(false); onAuth(sess); toast("✓ You're signed up as an affiliate"); }} />}
+      {open && <QuickJoin affiliate prefill={prefill} onClose={() => setOpen(false)} onDone={(sess) => { setOpen(false); onAuth(sess); toast("✓ You're signed up as an affiliate"); }} />}
       <PageHeader onHome={onHome} onLogin={isCreator ? null : onLogin} right={null} />
       <section className="er-wrap" style={{ padding: "46px 22px 30px", textAlign: "center" }}>
         <span className="er-eyebrow">Affiliate program · Open to everyone</span>
         <h1 className="er-serif" style={{ margin: "10px 0 8px", fontSize: "clamp(30px,5vw,48px)", fontWeight: 500, letterSpacing: "-.015em" }}>Create content. Earn on every sale.</h1>
         <p style={{ margin: "0 auto", maxWidth: 560, fontSize: 15.5, color: C.muted, lineHeight: 1.55 }}>Promote 8,000+ brands like Nike, Adidas and Apple in your posts, reels and videos. You get paid on every successful sale.</p>
+        {!isCreator && <div style={{ marginTop: 22 }}><AffiliatePreview onClaim={(p) => { setPrefill(p); setOpen(true); }} /></div>}
         <div style={{ margin: "26px auto 0", maxWidth: 640, borderRadius: 20, background: C.ink, color: C.paper, padding: "22px 20px" }}>
           <div style={{ fontSize: "clamp(34px,7vw,52px)", fontWeight: 800, letterSpacing: "-.03em", lineHeight: 1 }}>8,000+ brands</div>
           <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px 22px" }}>
