@@ -590,8 +590,37 @@ async function drawPromoStory() {
   g.fillStyle = "rgba(255,255,255,0.9)"; g.font = `600 36px ${sans}`; g.fillText(SITE_HOST, W / 2, 1888);
   return cv;
 }
-async function sharePromoStory(url) {
-  const cv = await drawPromoStory();
+/* "Get free gifts from brands" story: gifts → content → commission. */
+async function drawGiftStory() {
+  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"); const sans = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#8B5CF6"); bg.addColorStop(0.55, "#6D28D9"); bg.addColorStop(1, "#DB2777"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = (x, y, r, col) => { const rg = g.createRadialGradient(x, y, 30, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
+  glow(W * 0.85, H * 0.08, 700, "rgba(255,200,240,0.40)"); glow(W * 0.1, H * 0.92, 760, "rgba(255,170,90,0.35)");
+  const round = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const fit = (t, wt, size, maxW, min = 26) => { let fs = size; g.font = `${wt} ${fs}px ${sans}`; while (fs > min && g.measureText(t).width > maxW) { fs -= 2; g.font = `${wt} ${fs}px ${sans}`; } return fs; };
+  g.textAlign = "center";
+  g.font = `800 40px ${sans}`; const lw = g.measureText(SITE_NAME).width + 70; round((W - lw) / 2, 120, lw, 76, 38); g.fillStyle = "rgba(255,255,255,0.22)"; g.fill(); g.fillStyle = "#fff"; g.fillText(SITE_NAME, W / 2, 172);
+  g.font = `110px ${sans}`; g.fillText("🎁", W / 2, 360);
+  g.shadowColor = "rgba(0,0,0,.18)"; g.shadowBlur = 24; g.fillStyle = "#fff";
+  fit("Get free gifts", 900, 104, W - 140); g.fillText("Get free gifts", W / 2, 500); fit("from brands", 900, 104, W - 140); g.fillText("from brands", W / 2, 610); g.shadowBlur = 0;
+  g.fillStyle = "rgba(255,255,255,.9)"; fit("Create content. Earn commission on every sale.", 600, 40, W - 160); g.fillText("Create content. Earn commission on every sale.", W / 2, 690);
+  const steps = [["🎁", "Get free products", "From brands that want creators like you."], ["🎥", "Create content", "Post it, reel it, review it. Your style."], ["💸", "Earn commission", "On every sale your content brings."]];
+  steps.forEach(([ic, t, d], i) => {
+    const y = 780 + i * 290;
+    g.save(); g.shadowColor = "rgba(40,10,60,.30)"; g.shadowBlur = 44; g.shadowOffsetY = 16; round(90, y, W - 180, 250, 40); g.fillStyle = "#fff"; g.fill(); g.restore();
+    g.textAlign = "left"; g.font = `86px ${sans}`; g.fillText(ic, 140, y + 155);
+    g.fillStyle = "#6D28D9"; g.font = `800 28px ${sans}`; g.fillText(`STEP ${i + 1}`, 280, y + 82);
+    g.fillStyle = "#1C1A17"; fit(t, 900, 56, W - 420); g.fillText(t, 280, y + 148);
+    g.fillStyle = "#5E5A52"; fit(d, 500, 34, W - 420, 22); g.fillText(d, 280, y + 200);
+    g.textAlign = "center";
+  });
+  round((W - 600) / 2, 1700, 600, 104, 52); g.fillStyle = "#fff"; g.fill(); g.fillStyle = "#6D28D9"; g.font = `800 42px ${sans}`; g.fillText("Tap the link to join →", W / 2, 1767);
+  g.fillStyle = "rgba(255,255,255,0.92)"; g.font = `600 36px ${sans}`; g.fillText(SITE_HOST, W / 2, 1868);
+  return cv;
+}
+async function sharePromoStory(url, draw = drawPromoStory) {
+  const cv = await draw();
   const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
   if (!blob) throw new Error("render failed");
   const file = new File([blob], slugify(SITE_NAME) + "-story.png", { type: "image/png" });
@@ -599,17 +628,18 @@ async function sharePromoStory(url) {
   const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   return "saved";
 }
-function PromotePopup({ username, onClose }) {
+function PromotePopup({ username, onClose, kind }) {
+  const gift = kind === "gift", draw = gift ? drawGiftStory : drawPromoStory;
   const url = `${window.location.origin}/${username ? "?ref=" + encodeURIComponent(username) : ""}`;
   const [copied, setCopied] = useState(false); const [preview, setPreview] = useState(""); const [busy, setBusy] = useState(false);
   const copy = async () => { const ok = await copyText(url); if (ok) toast("✓ Link copied"); setCopied(ok); setTimeout(() => setCopied(false), 1800); };
-  const generate = () => { setBusy(true); drawPromoStory().then((cv) => setPreview(cv.toDataURL("image/jpeg", 0.82))).catch(() => toast("Couldn't make the story. Try again.")).finally(() => setBusy(false)); };
+  const generate = () => { setBusy(true); draw().then((cv) => setPreview(cv.toDataURL("image/jpeg", 0.82))).catch(() => toast("Couldn't make the story. Try again.")).finally(() => setBusy(false)); };
   const igGrad = "linear-gradient(135deg,#FEDA75 0%,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5 100%)";
   return (
     <Modal onClose={onClose}>
       <div style={{ padding: "26px 24px", textAlign: "center" }}>
-        <h2 className="er-serif" style={{ margin: "0 0 4px", fontSize: 24, fontWeight: 500 }}>Promote {SITE_NAME}</h2>
-        <p style={{ margin: 0, fontSize: 13.5, color: C.muted }}>Invite creators who want to earn from their content, and brands who want creators to promote them.</p>
+        <h2 className="er-serif" style={{ margin: "0 0 4px", fontSize: 24, fontWeight: 500 }}>{gift ? "Free gifts from brands" : `Promote ${SITE_NAME}`}</h2>
+        <p style={{ margin: 0, fontSize: 13.5, color: C.muted }}>{gift ? "Tell creators they can get free products, create content and earn commission on every sale." : "Invite creators who want to earn from their content, and brands who want creators to promote them."}</p>
         <div style={{ marginTop: 16, textAlign: "left", fontSize: 12, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>Your link</div>
         <button type="button" onClick={copy} style={{ marginTop: 6, width: "100%", display: "flex", alignItems: "center", gap: 8, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: "11px 12px", cursor: "pointer", fontFamily: "inherit" }}>
           <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 13.5, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{url.replace(/^https?:\/\//, "")}</span>
@@ -617,9 +647,9 @@ function PromotePopup({ username, onClose }) {
         </button>
         {!preview ? <button className="er-btn er-btn-primary er-btn-block" style={{ marginTop: 16 }} disabled={busy} onClick={generate}>{busy ? "Making your story…" : "Generate Instagram story"}</button> : <>
           <div style={{ margin: "16px auto 0", width: 170, aspectRatio: "9/16", borderRadius: 16, overflow: "hidden", background: C.panel, boxShadow: "0 14px 30px -14px rgba(0,0,0,.4)" }}>
-            <img src={preview} alt={`${SITE_NAME} promo story`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            <img src={preview} alt={gift ? "Free gifts from brands story" : `${SITE_NAME} promo story`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
           </div>
-          <button className="er-btn er-btn-block" onClick={() => startIgShare(url, () => sharePromoStory(url))} style={{ marginTop: 16, border: "none", color: "#fff", background: igGrad, boxShadow: "0 2px 10px rgba(214,41,118,.3)" }}>Share to Instagram story</button>
+          <button className="er-btn er-btn-block" onClick={() => startIgShare(url, () => sharePromoStory(url, draw))} style={{ marginTop: 16, border: "none", color: "#fff", background: igGrad, boxShadow: "0 2px 10px rgba(214,41,118,.3)" }}>Share to Instagram story</button>
           <p style={{ margin: "8px 0 0", fontSize: 12.5, color: C.muted }}>We copy your link. In your story, add a <b>🔗 LINK</b> sticker and paste it.</p>
         </>}
       </div>
@@ -6191,7 +6221,7 @@ function HomeVideo() {
   );
 }
 // Easy Recommend "Join as an influencer" tab: same text and steps as ReferEasy's "For influencers" tab, with one button.
-function InfluencerTabRE({ onJoin, onShare }) {
+function InfluencerTabRE({ onJoin, onShare, onGift }) {
   const h1 = { margin: "14px 0 10px", fontSize: "clamp(34px,6vw,58px)", fontWeight: 500, letterSpacing: "-.02em", lineHeight: 1.05 };
   const steps = (rows) => <ol style={{ listStyle: "none", margin: "14px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>{rows.map(([icon, t, d], i) => <li key={t} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
     <span style={{ width: 30, height: 30, borderRadius: "50%", background: C.ink, color: "#fff", fontSize: 13, fontWeight: 800, display: "grid", placeItems: "center", flexShrink: 0 }}>{i + 1}</span>
@@ -6237,6 +6267,10 @@ function InfluencerTabRE({ onJoin, onShare }) {
         <div style={{ textAlign: "center", padding: "10px 0 30px" }}>
           <button type="button" onClick={onShare} style={{ height: 52, padding: "0 26px", border: "none", borderRadius: 999, background: "linear-gradient(135deg,#8B5CF6,#6D28D9)", color: "#fff", fontFamily: "inherit", fontSize: 15.5, fontWeight: 700, cursor: "pointer", boxShadow: "0 12px 26px -12px rgba(109,40,217,.7)" }}>Share {SITE_NAME} on your story</button>
           <div style={{ marginTop: 8, fontSize: 13, color: C.muted }}>Invite creators and brands. Copy the link or post a ready-made story.</div>
+          {onGift && <div style={{ marginTop: 16 }}>
+            <button type="button" onClick={onGift} style={{ height: 52, padding: "0 26px", border: "2px solid #7C3AED", borderRadius: 999, background: "#fff", color: "#6D28D9", fontFamily: "inherit", fontSize: 15.5, fontWeight: 700, cursor: "pointer" }}>🎁 Create story: Get free gifts from brands</button>
+            <div style={{ marginTop: 8, fontSize: 13, color: C.muted }}>A ready-made story: get free products, create content, earn commission.</div>
+          </div>}
         </div>
       </div>
     </div>
@@ -6333,7 +6367,7 @@ function HomeTabs({ onList, onCreator, onAffiliate }) {
           </div>}
           </>}
         </section>
-        {tab === "inf" ? <InfluencerTabRE onJoin={onAffiliate || onCreator} onShare={() => setPromo(true)} /> : brands ? <><AgentJobs /><HomeVideo /></> : tab === "creators" ? <CreatorShowcase /> : tab === "agents" ? <AgentApiPanel /> : (
+        {tab === "inf" ? <InfluencerTabRE onJoin={onAffiliate || onCreator} onShare={() => setPromo(true)} onGift={() => setPromo("gift")} /> : brands ? <><AgentJobs /><HomeVideo /></> : tab === "creators" ? <CreatorShowcase /> : tab === "agents" ? <AgentApiPanel /> : (
           <section aria-label="A creator's recommendation list and earnings" style={{ maxWidth: 1060, margin: "0 auto", padding: "10px 22px 60px", display: "flex", justifyContent: "center", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
             <div style={{ width: 290, maxWidth: "100%", background: H.ink, borderRadius: 40, padding: 12, boxShadow: "0 40px 80px -40px rgba(120,60,20,.45)" }}>
               <div style={{ background: "#fff", borderRadius: 30, overflow: "hidden" }}>
@@ -6411,7 +6445,7 @@ function HomeTabs({ onList, onCreator, onAffiliate }) {
         <AgentBuildersBody />
         <p style={{ maxWidth: 1160, margin: "-40px auto 30px", padding: "0 22px", fontSize: 11.5, color: "#6B665C", textAlign: "center" }}>Muse is a Meta product. Easy Recommend is independent and not affiliated with Meta.</p>
       </> : <>
-        {promo && <PromotePopup username={null} onClose={() => setPromo(false)} />}
+        {promo && <PromotePopup username={null} kind={promo === "gift" ? "gift" : undefined} onClose={() => setPromo(false)} />}
       </>}
     </div>
   );
